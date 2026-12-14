@@ -166,7 +166,7 @@
     const exm = {}; (ctx.exames || []).forEach(e => { exm[e.colaborador_id + '|' + e.data] = e.tipo; });
     let h = `<table class="oc-t"><thead><tr><th class="oc-n">Colaborador</th>${dias.map(ds => { const w = P.dow(ds); return `<th class="${w === 0 || w === 6 ? 'we' : ''}${ds === hoje ? ' hj' : ''}"><small>${L[w]}</small>${+ds.slice(8)}</th>`; }).join('')}</tr></thead><tbody>`;
     ativos().forEach(c => {
-      h += `<tr><th class="oc-n">${esc(c.nome.split(' ').slice(0, 2).join(' '))}<small>${esc(c.cargo || '')}</small></th>`;
+      h += `<tr><th class="oc-n">${esc(c.nome.split(' ')[0])}<small>${esc(/^gerente/i.test(c.cargo || '') ? 'Gerente' : (c.cargo || ''))}</small></th>`;
       let antF = false;
       dias.forEach((ds, i) => {
         const fut = ds > hoje; let [cls, tip] = fut ? ['', ''] : situacaoDia(c, ds, hoje);
