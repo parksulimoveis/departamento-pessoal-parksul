@@ -121,3 +121,7 @@ grant usage on all sequences in schema public to authenticated;
 grant select on public.documentos, public.vistos, public.folhas, public.ferias, public.exames to service_role;
 
 -- Os dados da equipe (férias e exames iniciais) ficam fora do GitHub, que é público.
+
+-- O script do Drive também lê colaboradores e o ponto (só leitura).
+grant usage on schema public to service_role;
+grant select on public.colaboradores, public.marcacoes, public.ajustes, public.abonos to service_role;
