@@ -189,3 +189,4 @@ body:has(#v-login:not([hidden])) main,body:has(#v-senha:not([hidden])) main{padd
 .lgA small{font:500 8px/1 Archivo,sans-serif;letter-spacing:7px;margin-top:6px;padding-left:7px;color:#0B1628}
 .alogo img{display:none}
 .lgA b{font-weight:300;white-space:nowrap}
+.alogo{margin-top:2vh}.alogo::after{margin-top:16px}
