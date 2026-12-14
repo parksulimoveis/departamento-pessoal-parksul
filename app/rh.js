@@ -284,7 +284,7 @@
       if (ex && ex.dias <= 30) exames++;
       return `<tr><td><b>${esc(c.nome)}</b></td><td>${pf ? (pf.completou ? pf.faltam + ' dias' : '—') : '—'}</td><td>${pf && pf.completou ? br(pf.limite) + (pf.faltam && pf.diasAteLimite <= 60 ? ' <span class="pill warn">perto</span>' : '') : pf ? 'Completa 12 meses em ' + br(pf.proximo) : ''}</td><td>${prox ? br(prox.inicio) + ' · ' + prox.dias + ' dias' : ''}</td><td>${ex ? br(ex.vence) + (ex.dias < 0 ? ' <span class="pill warn">vencido</span>' : ex.dias <= 30 ? ' <span class="pill warn">pedir no Agios</span>' : '') : '<span class="note">sem exame lançado</span>'}</td></tr>`;
     }).join('');
-    $('#feAlert').innerHTML = `<div><small>Férias com prazo perto</small><b>${vencendo}</b></div><div><small>Exames para pedir</small><b>${exames}</b></div>`;
+    $('#feAlert').innerHTML = `<div class="stat"><b>${vencendo}</b><span>férias com prazo perto (60 dias)</span></div><div class="stat"><b>${exames}</b><span>exames para pedir no Agios</span></div>`;
     const fs = (ctx.ferias || []).slice().sort((a, b) => b.inicio.localeCompare(a.inicio));
     $('#feList').innerHTML = fs.length ? fs.map(f => `<div><span><b>${esc(col(f.colaborador_id)?.nome || '—')}</b> · ${br(f.inicio)} · ${f.dias} dias${f.tipo === 'venda' ? ' vendidos' : ''}</span><span><span class="pill">${esc(f.status)}</span> <button class="btn ghost sm" type="button" data-fdel="${f.id}">Apagar</button></span></div>`).join('') : '<p class="note">Nenhuma férias lançada.</p>';
   }
