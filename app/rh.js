@@ -321,8 +321,42 @@
   });
 
   /* ---------- férias e exames ---------- */
+  /* ---------- calendário do mês: férias em faixas, exames e feriados ---------- */
+  let calYm = null;
+  const CORES = ['#0B1628', '#C1652F', '#3A5279', '#8A4B2A', '#5B7299', '#6B4530', '#2A3E63', '#A3562A'];
+  const corDe = id => { const i = ativos().findIndex(c => c.id === id); return CORES[(i < 0 ? 0 : i) % CORES.length]; };
+  const MES = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
+  $('#calAnt').addEventListener('click', () => { calYm = P.addDia(calYm + '-01', -1).slice(0, 7); renderCal(); });
+  $('#calProx').addEventListener('click', () => { calYm = P.addDia(calYm + '-28', 7).slice(0, 7); renderCal(); });
+  $('#calHoje').addEventListener('click', () => { calYm = P.hojeSP().slice(0, 7); renderCal(); });
+  function renderCal() {
+    const hoje = P.hojeSP(); if (!calYm) calYm = hoje.slice(0, 7);
+    const [y, m] = calYm.split('-').map(Number);
+    $('#calT').textContent = MES[m - 1].charAt(0).toUpperCase() + MES[m - 1].slice(1) + ' de ' + y;
+    const ini = calYm + '-01', primeiroDow = P.dow(ini);
+    const g0 = P.addDia(ini, -primeiroDow); const fimMes = P.addDia(P.addDia(calYm + '-28', 7).slice(0, 7) + '-01', -1);
+    const g1 = P.addDia(fimMes, 6 - P.dow(fimMes));
+    const nome = id => { const c = col(id); return c ? c.nome.split(' ')[0] : '—'; };
+    // férias que tocam a grade, com faixa fixa (lane) para ficarem alinhadas
+    const fer = (ctx.ferias || []).filter(f => f.tipo !== 'venda').map(f => ({ ...f, fim: P.addDia(f.inicio, f.dias - 1) })).filter(f => f.inicio <= g1 && f.fim >= g0).sort((a, b) => a.inicio.localeCompare(b.inicio));
+    const lanes = []; fer.forEach(f => { let l = lanes.findIndex(fim => fim < f.inicio); if (l < 0) { l = lanes.length; lanes.push(''); } lanes[l] = f.fim; f.lane = l; });
+    const exs = [];
+    (ctx.exames || []).forEach(e => { exs.push({ data: e.data, txt: 'Exame · ' + nome(e.colaborador_id), cid: e.colaborador_id }); });
+    ativos().forEach(c => { const ex = D.proximoExame(ctx.exames || [], c.id, hoje); if (ex) exs.push({ data: ex.vence, txt: 'Vence exame · ' + nome(c.id), cid: c.id, vence: true }); });
+    let h = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'].map(d => `<div class="cal-d">${d}</div>`).join('');
+    for (let ds = g0; ds <= g1; ds = P.addDia(ds, 1)) {
+      const dw = P.dow(ds), fora = ds.slice(0, 7) !== calYm, fer0 = ctx.feriados.find(f => f.data === ds);
+      const faixas = lanes.map((_, l) => { const f = fer.find(x => x.lane === l && x.inicio <= ds && x.fim >= ds); if (!f) return '<span class="cal-f vazio"></span>';
+        const comeca = ds === f.inicio || dw === 0, acaba = ds === f.fim || dw === 6;
+        return `<span class="cal-f${ds === f.inicio ? ' ini' : ''}${ds === f.fim ? ' fim' : ''}" style="background:${corDe(f.colaborador_id)}" title="${esc((col(f.colaborador_id) || {}).nome || '')} de férias: ${br(f.inicio)} a ${br(f.fim)} (${f.dias} dias)">${comeca ? esc(nome(f.colaborador_id)) + (ds === f.inicio ? ' · ' + f.dias + ' dias' : '') : ''}</span>`; }).join('');
+      const ev = exs.filter(x => x.data === ds).map(x => `<span class="cal-e${x.vence ? ' v' : ''}">${esc(x.txt)}</span>`).join('');
+      h += `<div class="cal-c${fora ? ' fora' : ''}${dw === 0 || dw === 6 ? ' fds' : ''}${ds === hoje ? ' hoje' : ''}${fer0 ? ' fer' : ''}"><b>${+ds.slice(8)}</b>${fer0 ? `<span class="cal-h0">${esc(fer0.nome)}</span>` : ''}<div class="cal-fs">${faixas}</div>${ev}</div>`;
+    }
+    $('#calG').innerHTML = h;
+  }
+
   function renderFerias() {
-    const hoje = P.hojeSP();
+    const hoje = P.hojeSP(); renderCal();
     ['#feCol', '#exCol'].forEach(k => { const v = $(k).value; $(k).innerHTML = opcoesCol(); if (v) $(k).value = v; });
     let vencendo = 0, exames = 0;
     $('#feTb').innerHTML = ativos().map(c => {
