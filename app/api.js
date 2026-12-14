@@ -109,3 +109,18 @@ document.addEventListener('click', e => {
   const i = b.parentElement.querySelector('input'); const ver = i.type === 'password';
   i.type = ver ? 'text' : 'password'; b.setAttribute('aria-pressed', ver); b.setAttribute('aria-label', ver ? 'Ocultar senha' : 'Mostrar senha');
 });
+
+// Entrar com o rosto: usa a senha salva no aparelho (Face ID / digital)
+document.addEventListener('click', async e => {
+  if (!e.target.closest('#lRosto')) return;
+  const msg = document.querySelector('#lMsg'), em = document.querySelector('#lEmail'), se = document.querySelector('#lSenha');
+  msg.textContent = '';
+  if (window.PasswordCredential && navigator.credentials) {
+    try {
+      const c = await navigator.credentials.get({ password: true, mediation: 'optional' });
+      if (c && c.password) { em.value = c.id; se.value = c.password; document.querySelector('#fLogin').requestSubmit(); return; }
+    } catch (err) {}
+  }
+  em.focus();
+  msg.textContent = localStorage.getItem('dp-salvou') ? 'Toque em "Senhas" no teclado e use o rosto.' : 'Entre uma vez com e-mail e senha e salve a senha. Depois é só tocar no rosto.';
+});

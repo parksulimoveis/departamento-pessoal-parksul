@@ -211,3 +211,6 @@ body:has(#v-login:not([hidden])) main,body:has(#v-senha:not([hidden])) main{padd
 .gbox .gmsg{color:#e8ecf2;font-size:.92rem;line-height:1.5;margin:0;text-align:center}
 .gbox .gnote{font-size:.75rem;color:#9ba7bb;text-align:center;margin:0}
 .gbox .gola{margin:0 0 2px;text-align:center;font:500 1.05rem Jost,sans-serif;color:#f3f1ec}
+.gbox .grow{display:flex;gap:10px}.gbox .grow .gok{flex:1}
+.gbox .gbio{flex:none;width:52px;min-height:44px;display:grid;place-items:center;border-radius:10px;border:1px solid rgba(217,115,58,.6);background:transparent;color:#d9733a;cursor:pointer}
+.gbox .gbio:hover{background:rgba(217,115,58,.12)}
