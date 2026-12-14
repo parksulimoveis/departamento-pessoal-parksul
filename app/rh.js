@@ -24,9 +24,9 @@
   // Esqueci minha senha: o link chega no e-mail cadastrado e volta para esta tela
   $('#lReset').addEventListener('click', async () => {
     const email = $('#lEmail').value.trim();
-    if (!email) { $('#lMsg').textContent = 'Digite seu e-mail acima e toque de novo em "Esqueci minha senha".'; $('#lEmail').focus(); return; }
+    if (!email) { $('#lMsg').textContent = 'Digite seu e-mail acima primeiro.'; $('#lEmail').focus(); return; }
     const { error } = await sb.auth.resetPasswordForEmail(email, { redirectTo: location.origin + location.pathname });
-    $('#lMsg').textContent = error ? erroMsg(error) : 'Pronto. Se o e-mail estiver cadastrado, chega nele um link para criar uma senha nova.';
+    $('#lMsg').textContent = error ? erroMsg(error) : 'Pronto! Veja seu e-mail para criar uma senha nova.';
   });
   let recuperando = /type=(recovery|invite)/.test(window.DP.HASH_INICIAL || '');
   sb.auth.onAuthStateChange(ev => { if (ev === 'PASSWORD_RECOVERY') { recuperando = true; $('#v-login').hidden = true; $('#v-senha').hidden = false; } });

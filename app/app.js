@@ -30,9 +30,9 @@
   });
   $('#lReset').addEventListener('click', async () => {
     const email = $('#lEmail').value.trim();
-    if (!email) { $('#lMsg').textContent = 'Digite seu e-mail acima e toque de novo em "Esqueci minha senha".'; $('#lEmail').focus(); return; }
+    if (!email) { $('#lMsg').textContent = 'Digite seu e-mail acima primeiro.'; $('#lEmail').focus(); return; }
     const { error } = await sb.auth.resetPasswordForEmail(email, { redirectTo: location.origin + location.pathname });
-    $('#lMsg').textContent = error ? erroMsg(error) : 'Pronto. Se o e-mail estiver cadastrado, chega nele um link para criar uma senha nova.';
+    $('#lMsg').textContent = error ? erroMsg(error) : 'Pronto! Veja seu e-mail para criar uma senha nova.';
   });
   $('#fSenha').addEventListener('submit', async e => {
     e.preventDefault();
@@ -56,7 +56,7 @@
     $('#status').textContent = 'Carregando…';
     try {
       const id = ok(await sb.rpc('vincular_conta'));
-      if (!id) { $('#status').textContent = ''; await sb.auth.signOut(); mostrar('login'); $('#lMsg').textContent = 'Seu e-mail ainda não está cadastrado no ponto. Fale com o RH.'; return; }
+      if (!id) { $('#status').textContent = ''; await sb.auth.signOut(); mostrar('login'); $('#lMsg').textContent = 'Seu e-mail ainda não foi cadastrado. Fale com a gerência.'; return; }
       await recarregar(id);
       mostrar(view === 'login' || view === 'senha' ? 'ponto' : view);
       sb.channel('meu-ponto').on('postgres_changes', { event: '*', schema: 'public', table: 'ajustes' }, () => recarregar())
