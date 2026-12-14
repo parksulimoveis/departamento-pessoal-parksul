@@ -129,3 +129,34 @@ dialog::backdrop{background:rgba(0,0,0,.5)}
 
 @media print{.top,.tabs,.df,.noprint{display:none!important}dialog{position:static;width:100%}body{background:#fff}}
 @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+
+/* Tela de entrada: fundo branco, logo azul, sem a faixa escura */
+body:has(#v-login:not([hidden])){background:#fff}
+body:has(#v-login:not([hidden])) .top{display:none}
+.auth{text-align:center}
+.auth form{text-align:left}
+.alogo img{height:28px;width:auto;margin:4vh 0 26px}
+.atit{color:#0B1628;font-weight:600}
+.asub{color:#6B7A99;margin:0 auto 22px}
+.auth .card{background:#fff;border-color:#E4DCCD;color:#0B1628}
+.abio{font-size:12px}
+.asem{margin:22px 0 0;font-size:14px;color:#0B1628}
+.aesq{display:block;margin:12px auto 0;font-weight:600;color:#C1652F;background:none;border:0;cursor:pointer;text-decoration:underline;text-underline-offset:3px}
+/* Entrada: composição clara, com respiro e detalhes em cobre e areia */
+body:has(#v-login:not([hidden])),body:has(#v-senha:not([hidden])){background:#fff radial-gradient(1200px 520px at 50% -180px,#F1ECE3 0,#F1ECE3 38%,rgba(241,236,227,0) 70%) no-repeat}
+body:has(#v-senha:not([hidden])) .top{display:none}
+body:has(#v-login:not([hidden])) main,body:has(#v-senha:not([hidden])) main{padding-top:min(9vh,80px)}
+.auth{max-width:400px}
+.alogo img{height:24px;margin:0 0 18px}
+.alogo::after{content:"";display:block;width:36px;height:2px;background:#C1652F;margin:0 auto 26px;border-radius:2px}
+.atit{font:300 clamp(30px,7vw,38px)/1.1 Jost,sans-serif;letter-spacing:-.01em;margin:0 0 8px}
+.asub{font:500 11px/1.4 'IBM Plex Mono',monospace;letter-spacing:.12em;text-transform:uppercase;color:#6B7A99;margin-bottom:30px}
+.auth .card{padding:26px 24px;border-radius:20px;box-shadow:0 1px 2px rgba(11,22,40,.04),0 18px 48px -20px rgba(11,22,40,.18)}
+.auth .card label{color:#6B7A99}
+.auth .card input{background:#F8F8F6;border:1px solid #E4DCCD;color:#0B1628;height:50px;border-radius:12px}
+.auth .card input:focus{outline:none;border-color:#C1652F;box-shadow:0 0 0 3px rgba(193,101,47,.15);background:#fff}
+.auth .btn{height:52px;border-radius:12px;background:#0B1628;color:#fff;font-weight:600;letter-spacing:.01em;margin-top:4px}
+.auth .btn:hover{background:#1B2C4B}
+.asem{font-size:13.5px;color:#6B7A99}
+.asem::before{content:"";display:block;width:100%;height:1px;background:linear-gradient(90deg,transparent,#E4DCCD,transparent);margin:0 0 18px}
+.afoot{margin:40px 0 0;font:500 10px/1.4 'IBM Plex Mono',monospace;letter-spacing:.14em;text-transform:uppercase;color:#A3AEC4}

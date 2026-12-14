@@ -60,8 +60,8 @@
   }
 
   function tema() {
-    let t = 'light'; try { t = localStorage.getItem('dp-tema') || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'); } catch (e) {}
-    const set = v => { document.documentElement.dataset.theme = v; try { localStorage.setItem('dp-tema', v); } catch (e) {} };
+    let t = 'light'; try { t = localStorage.getItem('dp-tema2') || 'light'; } catch (e) {}
+    const set = v => { document.documentElement.dataset.theme = v; try { localStorage.setItem('dp-tema2', v); } catch (e) {} };
     set(t);
     const b = document.getElementById('tema'); if (b) b.addEventListener('click', () => set(document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark'));
   }

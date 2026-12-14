@@ -8,7 +8,7 @@
 <meta name="apple-mobile-web-app-title" content="Ponto Park Sul">
 <meta name="referrer" content="no-referrer">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: blob:; connect-src 'self' https://*.supabase.co wss://*.supabase.co https://script.google.com https://script.googleusercontent.com; frame-ancestors 'none'; base-uri 'none'; form-action 'none'">
-<title>Ponto · Park Sul</title>
+<title>DP Park Sul Imóveis</title>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icon-192.png">
@@ -18,8 +18,8 @@
 </head>
 <body>
 <header class="top"><div class="in">
-  <a class="lg" href="./"><span>PARK<i>|</i>SUL</span><small>IMÓVEIS</small></a>
-  <span class="mod">Ponto</span>
+  <a class="lg" href="./"><img src="logo-branco.png" alt="Park Sul Imóveis" style="height:20px;width:auto"></a>
+  <span class="mod">Departamento Pessoal</span>
   <span class="sp"></span>
   <button class="ib" id="tema" type="button" aria-label="Alternar tema claro ou azul"><svg viewBox="0 0 24 24"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg></button>
   <button class="ib" id="sair" type="button" hidden>Sair</button>
@@ -28,16 +28,19 @@
 <main>
   <!-- Login -->
   <section id="v-login" class="auth" hidden>
-    <p class="eyebrow">Departamento Pessoal</p>
-    <h1>Entrar no ponto</h1>
-    <p class="sub">Use o e-mail que você passou para o RH.</p>
+    <div class="alogo"><img src="logo-azul.png" alt="Park Sul Imóveis" width="216" height="28"></div>
+    <h1 class="atit">DP Park Sul Imóveis</h1>
+    <p class="sub asub">Departamento Pessoal · acesso do colaborador</p>
     <form id="fLogin" class="card">
-      <label>E-mail<input id="lEmail" type="email" autocomplete="username" required></label>
-      <label>Senha<input id="lSenha" type="password" autocomplete="current-password" required></label>
+      <label>E-mail<input id="lEmail" name="email" type="email" autocomplete="username webauthn" required></label>
+      <label>Senha<input id="lSenha" name="password" type="password" autocomplete="current-password webauthn" required></label>
       <button class="btn" style="width:100%">Entrar</button>
       <p class="msg err" id="lMsg" role="alert"></p>
-      <button type="button" class="link" id="lReset">Primeiro acesso ou esqueci a senha</button>
+      <button type="button" class="link aesq" id="lReset">Esqueci minha senha</button>
+      <p class="note abio">No celular, deixe o aparelho salvar a senha no primeiro acesso. Nas próximas vezes, ele preenche sozinho com o reconhecimento do rosto ou a digital.</p>
     </form>
+    <p class="asem">Está sem acesso? Fale com a gerência ou com o Departamento Pessoal.</p>
+    <p class="afoot">Park Sul Imóveis · Departamento Pessoal</p>
   </section>
 
   <!-- Definir senha (link do e-mail) -->

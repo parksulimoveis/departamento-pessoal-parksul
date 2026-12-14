@@ -27,12 +27,13 @@
     e.preventDefault(); $('#lMsg').textContent = '';
     const { error } = await sb.auth.signInWithPassword({ email: $('#lEmail').value.trim(), password: $('#lSenha').value });
     if (error) $('#lMsg').textContent = /invalid/i.test(error.message) ? 'E-mail ou senha incorretos.' : erroMsg(error);
+    else { try { if (window.PasswordCredential) navigator.credentials.store(new PasswordCredential({ id: $('#lEmail').value.trim(), password: $('#lSenha').value })); } catch (err) {} }
   });
   $('#lReset').addEventListener('click', async () => {
     const email = $('#lEmail').value.trim();
-    if (!email) { $('#lMsg').textContent = 'Digite seu e-mail acima e toque de novo.'; return; }
+    if (!email) { $('#lMsg').textContent = 'Digite seu e-mail acima e toque de novo em "Esqueci minha senha".'; $('#lEmail').focus(); return; }
     const { error } = await sb.auth.resetPasswordForEmail(email, { redirectTo: location.origin + location.pathname });
-    $('#lMsg').textContent = error ? erroMsg(error) : 'Se o e-mail estiver cadastrado, chegará um link para criar a senha.';
+    $('#lMsg').textContent = error ? erroMsg(error) : 'Pronto. Se o e-mail estiver cadastrado, chega nele um link para criar uma senha nova.';
   });
   $('#fSenha').addEventListener('submit', async e => {
     e.preventDefault();

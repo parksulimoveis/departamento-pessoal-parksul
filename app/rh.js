@@ -18,13 +18,29 @@
   $('#fLogin').addEventListener('submit', async e => {
     e.preventDefault(); $('#lMsg').textContent = '';
     const { error } = await sb.auth.signInWithPassword({ email: $('#lEmail').value.trim(), password: $('#lSenha').value });
-    if (error) $('#lMsg').textContent = /invalid/i.test(error.message) ? 'E-mail ou senha incorretos.' : erroMsg(error); else iniciar();
+    if (error) $('#lMsg').textContent = /invalid/i.test(error.message) ? 'E-mail ou senha incorretos.' : erroMsg(error); else { try { if (window.PasswordCredential) navigator.credentials.store(new PasswordCredential({ id: $('#lEmail').value.trim(), password: $('#lSenha').value })); } catch (err) {} iniciar(); }
   });
   $('#sair').addEventListener('click', async () => { await sb.auth.signOut(); location.reload(); });
+  // Esqueci minha senha: o link chega no e-mail cadastrado e volta para esta tela
+  $('#lReset').addEventListener('click', async () => {
+    const email = $('#lEmail').value.trim();
+    if (!email) { $('#lMsg').textContent = 'Digite seu e-mail acima e toque de novo em "Esqueci minha senha".'; $('#lEmail').focus(); return; }
+    const { error } = await sb.auth.resetPasswordForEmail(email, { redirectTo: location.origin + location.pathname });
+    $('#lMsg').textContent = error ? erroMsg(error) : 'Pronto. Se o e-mail estiver cadastrado, chega nele um link para criar uma senha nova.';
+  });
+  let recuperando = /type=(recovery|invite)/.test(window.DP.HASH_INICIAL || '');
+  sb.auth.onAuthStateChange(ev => { if (ev === 'PASSWORD_RECOVERY') { recuperando = true; $('#v-login').hidden = true; $('#v-senha').hidden = false; } });
+  $('#fSenha').addEventListener('submit', async e => {
+    e.preventDefault();
+    const { error } = await sb.auth.updateUser({ password: $('#nSenha').value });
+    if (error) { $('#nMsg').textContent = erroMsg(error); return; }
+    recuperando = false; history.replaceState(null, '', location.pathname); location.reload();
+  });
 
   async function iniciar() {
     const { data } = await sb.auth.getSession();
     if (!data.session) { $('#v-login').hidden = false; return; }
+    if (recuperando) { $('#v-login').hidden = true; $('#v-senha').hidden = false; return; }
     try {
       await sb.rpc('vincular_conta');
       const rh = ok(await sb.rpc('sou_rh'));
