@@ -214,3 +214,6 @@ body:has(#v-login:not([hidden])) main,body:has(#v-senha:not([hidden])) main{padd
 .gbox .grow{display:flex;gap:10px}.gbox .grow .gok{flex:1}
 .gbox .gbio{flex:none;width:52px;min-height:44px;display:grid;place-items:center;border-radius:10px;border:1px solid rgba(217,115,58,.6);background:transparent;color:#d9733a;cursor:pointer}
 .gbox .gbio:hover{background:rgba(217,115,58,.12)}
+.gbox .glogo{display:flex;flex-direction:column;align-items:center;gap:12px;margin:4px auto 14px}
+.gbox .glogo img{width:170px;height:auto;display:block}
+.gbox .glogo span{font:500 10px/1 'IBM Plex Mono',monospace;letter-spacing:.24em;text-transform:uppercase;color:#d9733a}

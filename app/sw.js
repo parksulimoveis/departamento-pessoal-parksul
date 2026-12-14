@@ -1,7 +1,7 @@
 /* Guarda só as telas do app para abrir rápido. Dados do ponto sempre vêm do servidor. */
-const VERSAO = '2026.12.14-6'; // mude a cada atualização: o app avisa "Atualização disponível"
+const VERSAO = '2026.12.14-7'; // mude a cada atualização: o app avisa "Atualização disponível"
 const CACHE = 'dp-' + VERSAO;
-const ARQ = ['./', 'index.html', 'styles.css', 'config.js', 'calc.js', 'api.js', 'app.js', 'rh.html', 'rh.js', 'manifest.webmanifest', 'icon.svg', 'icon-192.png', 'vendor/supabase-2.49.4.js'];
+const ARQ = ['./', 'index.html', 'styles.css', 'config.js', 'calc.js', 'api.js', 'app.js', 'rh.html', 'rh.js','logo-branco.png', 'manifest.webmanifest', 'icon.svg', 'icon-192.png', 'vendor/supabase-2.49.4.js'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(ARQ))); });
 self.addEventListener('activate', e => { e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim())); });
 self.addEventListener('fetch', e => {

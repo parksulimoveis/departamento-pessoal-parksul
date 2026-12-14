@@ -122,5 +122,4 @@ document.addEventListener('click', async e => {
     } catch (err) {}
   }
   em.focus();
-  msg.textContent = localStorage.getItem('dp-salvou') ? 'Toque em "Senhas" no teclado e use o rosto.' : 'Entre uma vez com e-mail e senha e salve a senha. Depois é só tocar no rosto.';
 });
