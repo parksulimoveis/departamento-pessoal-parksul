@@ -11,7 +11,7 @@
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;500;600;700&family=Jost:wght@300;500;600;700&family=IBM+Plex+Mono:wght@500&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="styles.css?v=5">
+<link rel="stylesheet" href="styles.css?v=6">
 </head>
 <body>
 <header class="top"><div class="in">
@@ -23,30 +23,25 @@
 </div><div class="cline"></div></header>
 
 <main>
-  <section id="v-login" class="auth" hidden>
-    <div class="alogo"><span class="lgA"><b>PARK<i>|</i>SUL</b><small>IMÓVEIS</small></span></div>
-    <h1 class="atit">DP Park Sul Imóveis</h1>
-    <p class="sub asub">Departamento Pessoal · acesso do gestor</p>
-    <form id="fLogin" class="card">
-      <label>E-mail<input id="lEmail" name="email" type="email" autocomplete="username webauthn" required></label>
-      <label>Senha<input id="lSenha" name="password" type="password" autocomplete="current-password webauthn" required></label>
-      <button class="btn" style="width:100%">Entrar</button>
-      <p class="msg err" id="lMsg" role="alert"></p>
-      <button type="button" class="link aesq" id="lReset">Esqueci minha senha</button>
-      <p class="note abio">No celular, deixe o aparelho salvar a senha no primeiro acesso. Nas próximas vezes, ele preenche sozinho com o reconhecimento do rosto ou a digital.</p>
+  <section id="v-login" class="gate" hidden>
+    <form id="fLogin" class="gbox">
+      <div class="glogo"><b>PARK<i>|</i>SUL</b><small>IMÓVEIS</small></div>
+      <label class="f">E-mail<input class="inp" id="lEmail" name="email" type="email" autocomplete="username webauthn" inputmode="email" required></label>
+      <label class="f">Senha<span class="pwbox"><input class="inp" id="lSenha" name="password" type="password" autocomplete="current-password webauthn" required><button type="button" class="pweye" aria-label="Mostrar senha" aria-pressed="false"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg></button></span></label>
+      <p class="err" id="lMsg" role="alert"></p>
+      <button class="gok">Entrar</button>
+      <button type="button" class="gesq" id="lReset">Esqueci minha senha</button>
+      <p class="gnote">Está sem acesso? Fale com a gerência ou com o Departamento Pessoal.</p>
     </form>
-    <p class="asem">Está sem acesso? Fale com a gerência ou com o Departamento Pessoal.</p>
-    <p class="afoot">Park Sul Imóveis · Departamento Pessoal</p>
   </section>
 
-  <section id="v-senha" class="auth" hidden>
-    <div class="alogo"><span class="lgA"><b>PARK<i>|</i>SUL</b><small>IMÓVEIS</small></span></div>
-    <h1 class="atit">Crie sua senha</h1>
-    <p class="sub asub">Mínimo de 8 caracteres.</p>
-    <form id="fSenha" class="card">
-      <label>Nova senha<input id="nSenha" type="password" autocomplete="new-password" minlength="8" required></label>
-      <button class="btn" style="width:100%">Salvar senha</button>
-      <p class="msg err" id="nMsg" role="alert"></p>
+  <section id="v-senha" class="gate" hidden>
+    <form id="fSenha" class="gbox">
+      <div class="glogo"><b>PARK<i>|</i>SUL</b><small>IMÓVEIS</small></div>
+      <p class="gmsg">Crie sua senha pessoal, com no mínimo 8 caracteres.</p>
+      <label class="f">Nova senha<span class="pwbox"><input class="inp" id="nSenha" type="password" autocomplete="new-password" minlength="8" required><button type="button" class="pweye" aria-label="Mostrar senha" aria-pressed="false"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg></button></span></label>
+      <p class="err" id="nMsg" role="alert"></p>
+      <button class="gok">Salvar senha</button>
     </form>
   </section>
 
@@ -172,9 +167,9 @@
 </dialog>
 
 <script src="vendor/supabase-2.49.4.js"></script>
-<script src="config.js?v=5"></script>
-<script src="calc.js?v=5"></script>
-<script src="api.js?v=5"></script>
-<script src="rh.js?v=5"></script>
+<script src="config.js?v=6"></script>
+<script src="calc.js?v=6"></script>
+<script src="api.js?v=6"></script>
+<script src="rh.js?v=6"></script>
 </body>
 </html>

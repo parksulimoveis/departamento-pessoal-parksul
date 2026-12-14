@@ -102,3 +102,10 @@
 
   window.DP = { HASH_INICIAL, sb, esc, $, br, DOW, ORD, ORDL, erroMsg, ok, carregar, enviarArquivo, abrirArquivo, tema, comprovanteHTML };
 })();
+
+// Mostrar/ocultar senha (olho), igual ao Sistema Park Sul
+document.addEventListener('click', e => {
+  const b = e.target.closest('.pweye'); if (!b) return;
+  const i = b.parentElement.querySelector('input'); const ver = i.type === 'password';
+  i.type = ver ? 'text' : 'password'; b.setAttribute('aria-pressed', ver); b.setAttribute('aria-label', ver ? 'Ocultar senha' : 'Mostrar senha');
+});
