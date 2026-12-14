@@ -219,3 +219,5 @@ body:has(#v-login:not([hidden])) main,body:has(#v-senha:not([hidden])) main{padd
 .gbox .glogo span{font:500 10px/1 'IBM Plex Mono',monospace;letter-spacing:.24em;text-transform:uppercase;color:#d9733a}
 .gbox .glinks{display:flex;justify-content:space-between;gap:8px}
 .gbox .err.ok{color:#9fd8b0}
+
+.gbox .glogo img{width:132px}
