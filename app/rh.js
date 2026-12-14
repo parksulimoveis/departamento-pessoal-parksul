@@ -117,7 +117,7 @@
     at.forEach(c => {
       const d = P.calcDia(ctx, c, hoje, hoje); if (d.m.filter(Boolean).length) marcaram++;
       const pf = D.periodoFerias(c, ctx.ferias || [], hoje); if (pf && pf.completou && pf.faltam && pf.diasAteLimite <= 90) vence++;
-      const ex = D.proximoExame(ctx.exames || [], c.id, hoje); if (ex && ex.dias <= 30) exN.push(c.nome.split(' ')[0].toUpperCase());
+      const ex = D.proximoExame(ctx.exames || [], c.id, hoje); if (ex && ex.dias <= 30) exN.push(c.nome.split(' ')[0]);
     });
     const pend = pendL.length;
     const al = [];

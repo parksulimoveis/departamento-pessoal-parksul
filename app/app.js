@@ -85,7 +85,7 @@
         const lista = ctx.colaboradores.filter(c => c.ativo && c.bate_ponto !== false).sort((a, b) => a.nome.localeCompare(b.nome));
         if (lista.length) {
           $('#pvBox').hidden = false;
-          $('#pvSel').innerHTML = lista.map(c => `<option value="${esc(c.id)}">Ver como: ${esc(c.nome.toUpperCase())}</option>`).join('');
+          $('#pvSel').innerHTML = lista.map(c => `<option value="${esc(c.id)}">Ver como: ${esc(c.nome)}</option>`).join('');
           if (eu.bate_ponto === false) { eu = lista[0]; previa = true; document.body.classList.add('previa'); }
           $('#pvSel').value = eu.id;
         }
@@ -130,7 +130,7 @@
     $('#pData').textContent = new Date().toLocaleDateString('pt-BR', { timeZone: 'America/Sao_Paulo', weekday: 'long', day: 'numeric', month: 'long' });
     const k = d.regs.filter(r => r.avaliacao !== 'desconsiderada').length;
     const folga = !d.J;
-    $('#pDia').textContent = d.feriado ? d.feriado.nome.toUpperCase() : folga ? 'DIA DE FOLGA' : '';
+    $('#pDia').textContent = d.feriado ? d.feriado.nome : folga ? 'Dia de folga' : '';
     if (!marcando) {
       const b = $('#pBater'); b.hidden = false;
       b.textContent = k >= 4 ? 'Ponto do dia completo' : 'Registrar ' + ORDL[k];
@@ -170,7 +170,7 @@
     // exame
     const ex = D.proximoExame(ctx.exames || [], eu.id, hoje);
     $('#pExame').hidden = !(ex && ex.dias <= 30);
-    if (ex && ex.dias <= 30) $('#pExame').innerHTML = `<div><small>EXAME PERIÓDICO</small><b>${ex.dias < 0 ? 'Seu exame venceu em ' + br(ex.vence) : 'Seu exame vence em ' + br(ex.vence)}</b><span>A gestão vai marcar no SESI e te avisa o dia.</span></div>`;
+    if (ex && ex.dias <= 30) $('#pExame').innerHTML = `<div><small>Exame periódico</small><b>${ex.dias < 0 ? 'Seu exame venceu em ' + br(ex.vence) : 'Seu exame vence em ' + br(ex.vence)}</b><span>A gestão vai marcar no SESI e te avisa o dia.</span></div>`;
     // férias agendadas
     const fs = (ctx.ferias || []).filter(f => f.colaborador_id === eu.id && f.tipo !== 'venda' && P.addDia(f.inicio, f.dias - 1) >= hoje).sort((a, b) => a.inicio.localeCompare(b.inicio));
     $('#pFer').innerHTML = fs.length ? fs.map(f => `<div class="ferag"><b>${br(f.inicio)} a ${br(P.addDia(f.inicio, f.dias - 1))}</b><small>${f.dias} dias · ${esc(f.status)}</small></div>`).join('') : '<p class="ferno">Nenhuma férias agendada.</p>';

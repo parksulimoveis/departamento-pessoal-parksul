@@ -65,7 +65,7 @@
       <div style="background:#0B1628;padding:16px 22px;color:#fff">
         <table style="width:100%;border-collapse:collapse"><tr>
           <td style="border:0;padding:0;width:120px"><img src="${logo}" style="width:105px"></td>
-          <td style="border:0;padding:0;text-align:right"><div style="font-size:9px;letter-spacing:2px;color:#D9733A">DEPARTAMENTO PESSOAL</div><div style="font-size:17px;margin-top:4px">Folha de ponto · ${nomeMes(ym)}</div></td>
+          <td style="border:0;padding:0;text-align:right"><div style="font-size:9px;letter-spacing:1px;color:#D9733A">Departamento Pessoal</div><div style="font-size:17px;margin-top:4px">Folha de ponto · ${nomeMes(ym)}</div></td>
         </tr></table>
       </div>
       <div style="height:3px;background:#C1652F"></div>
