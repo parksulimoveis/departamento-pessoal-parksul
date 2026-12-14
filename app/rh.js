@@ -5,7 +5,7 @@
   const P = window.PontoCalc;
   let ctx = null, aba = 'hoje';
   const ativos = () => ctx.colaboradores.filter(c => c.ativo).sort((a, b) => a.nome.localeCompare(b.nome));
-  const col = id => ctx.colaboradores.find(c => c.id === id);
+  const col = id => (ctx.todos || ctx.colaboradores).find(c => c.id === id);
   const primeiro = c => c ? c.nome.split(' ')[0] : '—';
   const sinalCls = m => m > 0 ? 'pos' : m < 0 ? 'neg' : '';
   const parseSaldo = s => { s = String(s || '').trim(); if (!s) return 0; if (!/^-?\d{1,4}(:\d{2})?$/.test(s)) throw new Error('Saldo inválido. Use o formato -18:00 ou 4:30.'); const neg = s.startsWith('-'); const [h, m] = s.replace('-', '').split(':').map(Number); return (neg ? -1 : 1) * (h * 60 + (m || 0)); };
@@ -63,6 +63,7 @@
     const hoje = P.hojeSP();
     const desde = [P.addDia(hoje, -400), '2026-12-01'].sort().pop();
     ctx = await carregar(desde);
+    ctx.todos = ctx.colaboradores; ctx.colaboradores = ctx.todos.filter(c => c.bate_ponto !== false); // acesso só de gestão não entra no ponto
     $('#status').textContent = 'Atualizado às ' + new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
     render();
   }
@@ -207,7 +208,7 @@
   /* ---------- equipe e jornada ---------- */
   let editando = null;
   function renderEquipe() {
-    $('#qTb').innerHTML = ctx.colaboradores.slice().sort((a, b) => (b.ativo - a.ativo) || a.nome.localeCompare(b.nome)).map(c => `<tr style="${c.ativo ? '' : 'opacity:.55'}"><td><b>${esc(c.nome)}</b></td><td>${esc(c.email)}${c.user_id ? '' : ' <span class="pill warn">sem login ainda</span>'}</td><td>${esc(c.telefone || '')}</td><td>${esc(c.cargo || '')}</td><td>${esc(c.regime || 'CLT')}</td><td>${br(c.admissao)}</td><td>${fmtSaldo(c.saldo_inicial_min || 0)}</td><td>${c.rh ? '<span class="pill ok">RH</span>' : 'Colaborador'}${c.ativo ? '' : ' · inativo'}</td><td><button class="btn ghost sm" data-ed="${esc(c.id)}">Editar</button></td></tr>`).join('');
+    $('#qTb').innerHTML = ctx.todos.slice().sort((a, b) => (b.ativo - a.ativo) || a.nome.localeCompare(b.nome)).map(c => `<tr style="${c.ativo ? '' : 'opacity:.55'}"><td><b>${esc(c.nome)}</b></td><td>${esc(c.email)}${c.user_id ? '' : ' <span class="pill warn">sem login ainda</span>'}</td><td>${esc(c.telefone || '')}</td><td>${esc(c.cargo || '')}</td><td>${esc(c.regime || 'CLT')}</td><td>${br(c.admissao)}</td><td>${fmtSaldo(c.saldo_inicial_min || 0)}</td><td>${c.rh ? '<span class="pill ok">Gestão</span>' : ''}${c.bate_ponto !== false ? (c.rh ? ' + ponto' : 'Colaborador') : ''}${c.ativo ? '' : ' · inativo'}</td><td><button class="btn ghost sm" data-ed="${esc(c.id)}">Editar</button></td></tr>`).join('');
     const js = ctx.jornadas.slice().sort((a, b) => b.vigente_desde.localeCompare(a.vigente_desde));
     $('#qJList').innerHTML = js.map(j => `<div><span><b>${j.colaborador_id ? esc(col(j.colaborador_id)?.nome || '—') : 'Toda a equipe'}</b> · a partir de ${br(j.vigente_desde)}<br><small>${[1, 2, 3, 4, 5, 6, 0].filter(d => j.dias[d]).map(d => `${DOW[d]} ${esc(j.dias[d].ini)}–${esc(j.dias[d].fim)}`).join(' · ')} · almoço ${esc((Object.values(j.dias)[0] || {}).intervalo || 0)} min</small></span></div>`).join('');
   }
@@ -217,13 +218,13 @@
     editando = c; $('#colT').textContent = c ? c.nome : 'Novo colaborador'; $('#qMsg').textContent = '';
     $('#qNome').value = c?.nome || ''; $('#qEmail').value = c?.email || ''; $('#qMat').value = c?.matricula || ''; $('#qCargo').value = c?.cargo || ''; $('#qTel').value = c?.telefone || ''; $('#qReg').value = c?.regime || 'CLT';
     $('#qAdm').value = c?.admissao || ''; $('#qDem').value = c?.desligamento || ''; $('#qSaldo').value = c ? fmtSaldo(c.saldo_inicial_min || 0) : '0:00';
-    $('#qRh').checked = !!c?.rh; $('#qAtivo').checked = c ? c.ativo : true; $('#dCol').showModal();
+    $('#qRh').checked = !!c?.rh; $('#qPonto').checked = c ? c.bate_ponto !== false : true; $('#qAtivo').checked = c ? c.ativo : true; $('#dCol').showModal();
   }
   $('#fCol').addEventListener('submit', async e => {
     e.preventDefault();
     try {
       const d = { nome: $('#qNome').value.trim(), email: $('#qEmail').value.trim().toLowerCase(), matricula: $('#qMat').value.trim() || null, cargo: $('#qCargo').value.trim() || null, telefone: $('#qTel').value.trim() || null, regime: $('#qReg').value,
-        admissao: $('#qAdm').value, desligamento: $('#qDem').value || null, saldo_inicial_min: parseSaldo($('#qSaldo').value), rh: $('#qRh').checked, ativo: $('#qAtivo').checked };
+        admissao: $('#qAdm').value, desligamento: $('#qDem').value || null, saldo_inicial_min: parseSaldo($('#qSaldo').value), rh: $('#qRh').checked, bate_ponto: $('#qPonto').checked, ativo: $('#qAtivo').checked };
       if (d.desligamento) d.ativo = false;
       const r = editando ? await sb.from('colaboradores').update(d).eq('id', editando.id) : await sb.from('colaboradores').insert(d);
       ok(r); $('#dCol').close(); await recarregar();

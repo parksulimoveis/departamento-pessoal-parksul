@@ -372,3 +372,6 @@ revoke execute on function public.hook_antes_de_criar_usuario(jsonb) from public
 grant execute on function public.hook_antes_de_criar_usuario(jsonb) to supabase_auth_admin;
 grant usage on schema public to supabase_auth_admin;
 grant select on public.colaboradores to supabase_auth_admin;
+
+-- Acesso só de gestão (não bate ponto) (14/12/2026)
+alter table public.colaboradores add column if not exists bate_ponto boolean not null default true;
