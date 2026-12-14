@@ -133,7 +133,51 @@
       .map(([n, t, s, a]) => `<button type="button" class="hw-c" data-ir="${a}"><span class="n">${n}</span><span><b>${t}</b><small>${s}</small></span></button>`).join('');
     const tiles = [['hoje', IC.ponto, 'Ponto · banco de horas', 'Ponto de hoje', ''], ['pend', IC.pend, 'Ajustes · atestados · folgas', 'Pendências', pend ? pend + ' para ver' : ''], ['espelho', IC.esp, 'Mês a mês', 'Espelho de ponto', ''],
       ['equipe', IC.equipe, 'Pessoas', 'Colaboradores', at.length + ' ativos'], ['ferias', IC.ferias, 'Calendário · exames', 'Férias e exames', ''], ['docs', IC.docs, 'Holerites · folhas assinadas', 'Holerites e folhas', ''], ['config', IC.config, 'Local do ponto · feriados', 'Local e feriados', '']];
+    renderOcorr();
     $('#iTiles').innerHTML = tiles.map(([a, ic, k, t, bd]) => `<button type="button" class="tile" data-ir="${a}">${bd ? `<span class="bd">${esc(bd)}</span>` : ''}<span class="tic">${ic}</span><small>${k}</small><b>${t}</b><span class="chev">›</span></button>`).join('');
+  }
+
+  /* ---------- calendário de ocorrências da equipe (pessoas x dias) ---------- */
+  let ocYm = null;
+  $('#ocAnt').addEventListener('click', () => { ocYm = P.addDia(ocYm + '-01', -1).slice(0, 7); renderOcorr(); });
+  $('#ocProx').addEventListener('click', () => { ocYm = P.addDia(ocYm + '-28', 7).slice(0, 7); renderOcorr(); });
+  $('#ocW').addEventListener('click', e => { const t = e.target.closest('[data-oc]'); if (!t) return; const [c, ds] = t.dataset.oc.split('|'); aba = 'espelho'; render(); $('#eCol').value = c; $('#eMes').value = ds.slice(0, 7); renderEspelho(); scrollTo(0, 0); });
+  function situacaoDia(c, ds, hoje) {
+    const f = (ctx.ferias || []).find(x => x.colaborador_id === c.id && x.tipo !== 'venda' && x.inicio <= ds && P.addDia(x.inicio, x.dias - 1) >= ds);
+    const d = P.calcDia(ctx, c, ds, hoje);
+    if (d.tipo === 'fora') return ['s-out', 'Fora do período de contrato'];
+    if (f) return ['s-fer', `Férias (${br(f.inicio)} a ${br(P.addDia(f.inicio, f.dias - 1))})`];
+    if (d.feriado && !d.m.some(Boolean)) return ['s-hol', d.feriado.nome];
+    const pend = (d.abonos || []).find(a => a.status === 'pendente');
+    if (d.tipo === 'extra') return ['s-ext', d.txt];
+    if (d.tipo === 'abono') return ['s-abo', d.txt];
+    if (d.tipo === 'falta') return [pend ? 's-abo pend' : 's-fal', pend ? 'Faltou · atestado enviado, aguardando você' : 'Faltou: nenhuma batida no dia'];
+    if (d.tipo === 'incompleta') return ['s-inc', d.txt + ' · ' + d.m.map(x => x || '—').join(' ')];
+    if (d.tipo === 'ok') return ['s-ok' + (d.saldo < 0 ? ' deb' : d.saldo > 0 ? ' cred' : ''), `${d.txt} · ${d.m.filter(Boolean).join(' ')}${d.saldo ? ' · ' + P.sinal(d.saldo) : ''}`];
+    if (d.tipo === 'andamento') return ['s-and', d.txt];
+    if (!d.J) return ['s-fds', d.txt || 'Folga'];
+    return ['', ''];
+  }
+  function renderOcorr() {
+    const hoje = P.hojeSP(); if (!ocYm) ocYm = hoje.slice(0, 7);
+    const [y, m] = ocYm.split('-').map(Number);
+    $('#ocT').textContent = MES[m - 1].charAt(0).toUpperCase() + MES[m - 1].slice(1) + ' ' + y;
+    const dias = P.diasDoMes(ocYm); const L = ['D', 'S', 'T', 'Q', 'Q', 'S', 'S'];
+    const exm = {}; (ctx.exames || []).forEach(e => { exm[e.colaborador_id + '|' + e.data] = e.tipo; });
+    let h = `<table class="oc-t"><thead><tr><th class="oc-n">Colaborador</th>${dias.map(ds => { const w = P.dow(ds); return `<th class="${w === 0 || w === 6 ? 'we' : ''}${ds === hoje ? ' hj' : ''}"><small>${L[w]}</small>${+ds.slice(8)}</th>`; }).join('')}</tr></thead><tbody>`;
+    ativos().forEach(c => {
+      h += `<tr><th class="oc-n">${esc(c.nome.split(' ').slice(0, 2).join(' '))}<small>${esc(c.cargo || '')}</small></th>`;
+      let antF = false;
+      dias.forEach((ds, i) => {
+        const fut = ds > hoje; let [cls, tip] = fut ? ['', ''] : situacaoDia(c, ds, hoje);
+        if (fut) { const f = (ctx.ferias || []).find(x => x.colaborador_id === c.id && x.tipo !== 'venda' && x.inicio <= ds && P.addDia(x.inicio, x.dias - 1) >= ds); if (f) { cls = 's-fer'; tip = `Férias (${br(f.inicio)} a ${br(P.addDia(f.inicio, f.dias - 1))})`; } else if (P.calcDia(ctx, c, ds, hoje).feriado) { cls = 's-hol'; tip = P.calcDia(ctx, c, ds, hoje).feriado.nome; } else if (!P.jornadaDoDia(ctx.jornadas || [], c.id, ds)) cls = 's-fds'; }
+        const ex = exm[c.id + '|' + ds]; if (ex) tip = (tip ? tip + ' · ' : '') + 'Exame ' + ex;
+        const ehF = cls === 's-fer', ini = ehF && !antF; antF = ehF;
+        h += `<td class="${ds === hoje ? 'hj' : ''}"><button type="button" class="oc-c ${cls}${ini ? ' ini' : ''}${ex ? ' exa' : ''}" data-oc="${esc(c.id)}|${ds}" title="${esc(br(ds) + (tip ? ' · ' + tip : ''))}" aria-label="${esc(c.nome + ', ' + br(ds) + (tip ? ': ' + tip : ''))}">${ini ? 'Férias' : ''}</button></td>`;
+      });
+      h += '</tr>';
+    });
+    $('#ocW').innerHTML = h + '</tbody></table>';
   }
 
   /* ---------- hoje ---------- */
