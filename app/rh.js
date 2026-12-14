@@ -44,7 +44,7 @@
     try {
       await sb.rpc('vincular_conta');
       const rh = ok(await sb.rpc('sou_rh'));
-      if (!rh) { $('#v-login').hidden = false; $('#lMsg').textContent = 'Este acesso é só do RH. Para bater ponto, use o app do ponto.'; await sb.auth.signOut(); return; }
+      if (!rh) { $('#v-login').hidden = false; $('#lMsg').textContent = 'Este acesso é só da gestão. Para o seu ponto, use o app do colaborador.'; await sb.auth.signOut(); return; }
       $('#v-login').hidden = true; $('#v-rh').hidden = false; $('#sair').hidden = false;
       await recarregar();
       ['marcacoes', 'ajustes', 'abonos', 'autorizacoes_folga'].reduce((ch, t) => ch.on('postgres_changes', { event: '*', schema: 'public', table: t }, agendar), sb.channel('rh')).subscribe();
