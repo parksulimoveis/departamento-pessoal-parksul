@@ -1,0 +1,165 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0B1628">
+<meta name="referrer" content="no-referrer">
+<meta name="robots" content="noindex">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: blob:; connect-src 'self' https://*.supabase.co wss://*.supabase.co https://script.google.com https://script.googleusercontent.com; base-uri 'none'; form-action 'none'">
+<title>Ponto · RH · Park Sul</title>
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;500;600;700&family=Jost:wght@300;500;600;700&family=IBM+Plex+Mono:wght@500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<header class="top"><div class="in">
+  <a class="lg" href="rh.html"><span>PARK<i>|</i>SUL</span><small>IMÓVEIS</small></a>
+  <span class="mod">Ponto · RH</span>
+  <span class="sp"></span>
+  <button class="ib" id="tema" type="button" aria-label="Alternar tema claro ou azul"><svg viewBox="0 0 24 24"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg></button>
+  <button class="ib" id="sair" type="button" hidden>Sair</button>
+</div><div class="cline"></div></header>
+
+<main>
+  <section id="v-login" class="auth" hidden>
+    <p class="eyebrow">Departamento Pessoal</p>
+    <h1>Painel do ponto</h1>
+    <p class="sub">Acesso só para o RH.</p>
+    <form id="fLogin" class="card">
+      <label>E-mail<input id="lEmail" type="email" autocomplete="username" required></label>
+      <label>Senha<input id="lSenha" type="password" autocomplete="current-password" required></label>
+      <button class="btn" style="width:100%">Entrar</button>
+      <p class="msg err" id="lMsg" role="alert"></p>
+    </form>
+  </section>
+
+  <section id="v-rh" hidden>
+    <p class="eyebrow" id="hData"></p>
+    <h1>Ponto e banco de horas</h1>
+    <p class="sub">Tolerância de 5 minutos por marcação, até 10 no dia (CLT, art. 58). Banco de horas desde <span id="hIni">04/12/2026</span>.</p>
+    <nav class="rhnav" id="rhnav">
+      <button data-t="hoje" aria-current="page">Hoje</button><button data-t="pend">Pendências <span id="nPend"></span></button>
+      <button data-t="espelho">Espelho</button><button data-t="equipe">Equipe e jornada</button><button data-t="config">Local e feriados</button>
+    </nav>
+
+    <div id="t-hoje">
+      <div class="stats" id="hStats"></div>
+      <div class="card scroll" style="padding:0"><table><thead><tr><th>Colaborador</th><th>Entrada</th><th>Almoço</th><th>Volta</th><th>Saída</th><th>Situação</th><th>Banco de horas</th></tr></thead><tbody id="hTb"></tbody></table></div>
+    </div>
+
+    <div id="t-pend" hidden><div class="pend" id="pList"></div></div>
+
+    <div id="t-espelho" hidden>
+      <div class="bar">
+        <label>Colaborador<select id="eCol"></select></label>
+        <label>Mês<input id="eMes" type="month"></label>
+        <button class="btn ghost" id="eAb" type="button">+ Abono</button>
+        <button class="btn ghost" id="eCsv" type="button">Baixar planilha (CSV)</button>
+        <button class="btn ghost" id="ePrint" type="button">Imprimir espelho</button>
+      </div>
+      <div class="stats" id="eStats"></div>
+      <div class="card scroll" style="padding:0"><table><thead><tr><th>Dia</th><th>Entrada</th><th>Almoço</th><th>Volta</th><th>Saída</th><th>Trabalhado</th><th>Saldo</th><th>Situação</th><th class="noprint"></th></tr></thead><tbody id="eTb"></tbody></table></div>
+      <p class="note">Sublinhado tracejado: horário ajustado (o original fica guardado; passe o mouse para ver). Em cobre: fora da imobiliária. Bolinha: ajuste aguardando.</p>
+      <h2 style="margin-top:28px">Abonos do mês</h2>
+      <div class="card"><div class="list" id="eAbList"></div></div>
+    </div>
+
+    <div id="t-equipe" hidden>
+      <div class="bar"><button class="btn" id="qNovo" type="button">+ Colaborador</button><button class="btn ghost" id="qJor" type="button">Nova jornada</button></div>
+      <div class="card scroll" style="padding:0"><table><thead><tr><th>Nome</th><th>E-mail (login)</th><th>Cargo</th><th>Admissão</th><th>Saldo inicial</th><th>Acesso</th><th></th></tr></thead><tbody id="qTb"></tbody></table></div>
+      <h2 style="margin-top:28px">Jornadas</h2>
+      <div class="card"><div class="list" id="qJList"></div></div>
+    </div>
+
+    <div id="t-config" hidden>
+      <div class="grid2">
+        <form class="card" id="fLoc">
+          <h2>Local do ponto</h2>
+          <p class="note" style="margin:0 0 14px">A marcação vale como "na imobiliária" quando o aparelho está dentro do raio <b>ou</b> conectado à internet da imobiliária. Fora disso, ela é aceita e vem para você avaliar.</p>
+          <label>Endereço (referência)<input id="cEnd" maxlength="160"></label>
+          <div class="row"><label>Latitude<input id="cLat" inputmode="decimal"></label><label>Longitude<input id="cLng" inputmode="decimal"></label></div>
+          <label>Raio aceito (metros)<input id="cRaio" type="number" min="30" max="2000" step="10"></label>
+          <label>IPs da internet da imobiliária (separados por vírgula)<input id="cIps" placeholder="ex.: 177.10.20.30"></label>
+          <p class="note" id="cIpDica" style="margin:-4px 0 12px"></p>
+          <div class="row"><button type="button" class="btn ghost" id="cAqui">Usar minha localização atual</button><button class="btn">Salvar</button></div>
+          <p class="msg" id="cMsg"></p>
+        </form>
+        <div class="card">
+          <h2>Feriados</h2>
+          <form class="row" id="fFer" style="align-items:flex-end"><label>Data<input id="fData" type="date" required></label><label>Nome<input id="fNome" required maxlength="80"></label><button class="btn" style="flex:0 0 auto">Incluir</button></form>
+          <div class="list" id="fList"></div>
+        </div>
+      </div>
+    </div>
+  </section>
+  <p class="note" id="status" style="text-align:center"></p>
+</main>
+
+<dialog id="dAj"><form id="fAj">
+  <div class="dh"><h2>Ajustar marcação</h2><button type="button" class="x" data-close aria-label="Fechar">×</button></div>
+  <div class="db">
+    <p class="note" id="ajInfo" style="margin:0 0 14px"></p>
+    <div class="row"><label>Dia<input id="ajData" type="date" required></label>
+      <label>Marcação<select id="ajOrdem"><option value="1">Entrada</option><option value="2">Saída para o almoço</option><option value="3">Volta do almoço</option><option value="4">Saída</option></select></label></div>
+    <label>Horário correto (deixe vazio para retirar)<input id="ajHora" type="time"></label>
+    <label>Motivo<input id="ajMotivo" required minlength="3" maxlength="200" placeholder="ex.: esqueceu de marcar, confirmado com o gestor"></label>
+    <p class="msg err" id="ajMsg"></p>
+  </div>
+  <div class="df"><button class="btn" id="ajOk">Salvar ajuste</button></div>
+</form></dialog>
+
+<dialog id="dAb"><form id="fAb">
+  <div class="dh"><h2>Lançar abono</h2><button type="button" class="x" data-close aria-label="Fechar">×</button></div>
+  <div class="db">
+    <label>Dia<input id="abData" type="date" required></label>
+    <label>Motivo<select id="abMotivo"><option>Atestado médico</option><option>Declaração de comparecimento</option><option>Folga compensada</option><option>Licença</option><option>Outro</option></select></label>
+    <label><input type="checkbox" id="abDia" checked>O dia inteiro</label>
+    <div class="row" id="abHoras" hidden><label>Das<input id="abIni" type="time"></label><label>Até<input id="abFim" type="time"></label></div>
+    <label>Observação<input id="abObs" maxlength="300"></label>
+    <label>Comprovante (PDF ou foto)<input id="abArq" type="file" accept="application/pdf,image/png,image/jpeg"></label>
+    <p class="msg" id="abMsg"></p>
+  </div>
+  <div class="df"><button class="btn" id="abOk">Abonar</button></div>
+</form></dialog>
+
+<dialog id="dCol"><form id="fCol">
+  <div class="dh"><h2 id="colT">Colaborador</h2><button type="button" class="x" data-close aria-label="Fechar">×</button></div>
+  <div class="db">
+    <label>Nome completo<input id="qNome" required maxlength="120"></label>
+    <label>E-mail (vira o login)<input id="qEmail" type="email" required></label>
+    <div class="row"><label>Matrícula<input id="qMat" maxlength="20"></label><label>Cargo<input id="qCargo" maxlength="60"></label></div>
+    <div class="row"><label>Admissão<input id="qAdm" type="date" required></label><label>Desligamento<input id="qDem" type="date"></label></div>
+    <label>Saldo do banco em 03/12/2026 (ex.: -18:00 ou 4:30)<input id="qSaldo" placeholder="0:00"></label>
+    <label><input type="checkbox" id="qRh">Acesso de RH (vê e aprova tudo)</label>
+    <label><input type="checkbox" id="qAtivo" checked>Ativo</label>
+    <p class="note" style="margin:0">Depois de salvar, convide a pessoa no Supabase (Authentication → Users → Invite user) com o mesmo e-mail.</p>
+    <p class="msg err" id="qMsg"></p>
+  </div>
+  <div class="df"><button class="btn">Salvar</button></div>
+</form></dialog>
+
+<dialog id="dJor"><form id="fJor">
+  <div class="dh"><h2>Nova jornada</h2><button type="button" class="x" data-close aria-label="Fechar">×</button></div>
+  <div class="db">
+    <div class="row"><label>Para<select id="jPara"></select></label><label>A partir de<input id="jDesde" type="date" required></label></div>
+    <div id="jDias"></div>
+    <p class="note" style="margin:0">Deixe em branco os dias de folga. A jornada anterior continua valendo para os dias de antes.</p>
+    <p class="msg err" id="jMsg"></p>
+  </div>
+  <div class="df"><button class="btn">Salvar jornada</button></div>
+</form></dialog>
+
+<dialog id="dComp">
+  <div class="dh"><h2>Comprovante</h2><button type="button" class="x" data-close aria-label="Fechar">×</button></div>
+  <div class="db"><div class="comp" id="compB"></div></div>
+</dialog>
+
+<script src="vendor/supabase-2.49.4.js"></script>
+<script src="config.js"></script>
+<script src="calc.js"></script>
+<script src="api.js"></script>
+<script src="rh.js"></script>
+</body>
+</html>

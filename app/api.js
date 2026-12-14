@@ -1,0 +1,80 @@
+/* DP Park Sul · acesso ao Supabase e ao Drive (Apps Script) */
+(function () {
+  'use strict';
+  const C = window.DP_CONFIG || {};
+  const HASH_INICIAL = location.hash; // guardado antes do Supabase ler o link do convite
+  const sb = window.supabase.createClient(C.SUPABASE_URL, C.SUPABASE_ANON_KEY, { auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true } });
+  const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const $ = s => document.querySelector(s);
+  const br = ds => ds ? ds.slice(8, 10) + '/' + ds.slice(5, 7) + '/' + ds.slice(0, 4) : '—';
+  const DOW = ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'];
+  const ORD = ['Entrada', 'Saída p/ almoço', 'Volta do almoço', 'Saída'];
+  const ORDL = ['entrada', 'saída para o almoço', 'volta do almoço', 'saída'];
+  const erroMsg = e => (e && (e.message || e.error_description)) || String(e);
+
+  function ok(r) { if (r.error) throw new Error(erroMsg(r.error)); return r.data; }
+
+  /** Carrega tudo que a tela precisa. Para o colaborador, as regras do banco já filtram só o que é dele. */
+  async function carregar(desde) {
+    const [config, jornadas, feriados, colaboradores, marcacoes, ajustes, abonos, folgas] = await Promise.all([
+      sb.from('config').select('*').eq('id', 1).single(),
+      sb.from('jornadas').select('*'),
+      sb.from('feriados').select('*').order('data'),
+      sb.from('colaboradores').select('*').order('nome'),
+      sb.from('marcacoes').select('*').gte('data', desde).order('registrado_em').limit(20000),
+      sb.from('ajustes').select('*').gte('data', desde).order('pedido_em').limit(10000),
+      sb.from('abonos').select('*').gte('data', desde).order('data').limit(10000),
+      sb.from('autorizacoes_folga').select('*').gte('data', desde).limit(10000)
+    ]).then(rs => rs.map(ok));
+    return { config, jornadas, feriados, colaboradores, marcacoes, ajustes, abonos, folgas };
+  }
+
+  async function token() { const { data } = await sb.auth.getSession(); if (!data.session) throw new Error('Sessão expirada. Entre de novo.'); return data.session.access_token; }
+
+  async function chamarDrive(corpo) {
+    if (!C.DRIVE_URL || !/^https:\/\/script\.google\.com\//.test(C.DRIVE_URL)) throw new Error('O envio de arquivos ainda não foi configurado.');
+    const r = await fetch(C.DRIVE_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ ...corpo, token: await token() }) });
+    const j = await r.json().catch(() => ({ ok: false, erro: 'Resposta inválida do Drive.' }));
+    if (!j.ok) throw new Error(j.erro || 'Falha no envio.');
+    return j;
+  }
+
+  const TIPOS = { 'application/pdf': 1, 'image/png': 1, 'image/jpeg': 1 };
+  /** Envia um arquivo (PDF, PNG ou JPG, até 10 MB) para a pasta do colaborador no Drive. Devolve {id, nome}. */
+  async function enviarArquivo(file, colaboradorId) {
+    if (!TIPOS[file.type]) throw new Error('Envie PDF ou foto (PNG ou JPG).');
+    if (file.size > 10 * 1024 * 1024) throw new Error('Arquivo acima de 10 MB.');
+    const base64 = await new Promise((res, rej) => { const fr = new FileReader(); fr.onload = () => res(String(fr.result).split(',')[1]); fr.onerror = rej; fr.readAsDataURL(file); });
+    return chamarDrive({ acao: 'enviar', colaborador_id: colaboradorId, nome: file.name, mime: file.type, base64 });
+  }
+
+  /** Abre um anexo guardado no Drive (só para o dono ou o RH). */
+  async function abrirArquivo(driveId) {
+    const w = window.open('', '_blank');
+    try {
+      const j = await chamarDrive({ acao: 'ver', drive_id: driveId });
+      const bin = atob(j.base64); const u8 = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
+      const url = URL.createObjectURL(new Blob([u8], { type: j.mime }));
+      if (w) w.location = url; else location.href = url;
+    } catch (e) { if (w) w.close(); alert(erroMsg(e)); }
+  }
+
+  function tema() {
+    let t = 'light'; try { t = localStorage.getItem('dp-tema') || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'); } catch (e) {}
+    const set = v => { document.documentElement.dataset.theme = v; try { localStorage.setItem('dp-tema', v); } catch (e) {} };
+    set(t);
+    const b = document.getElementById('tema'); if (b) b.addEventListener('click', () => set(document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark'));
+  }
+
+  function comprovanteHTML(m, colab) {
+    return `<b>PARK|SUL IMÓVEIS · DEPARTAMENTO PESSOAL</b><br>Comprovante de registro de ponto<hr>`
+      + `Colaborador: ${esc(colab.nome)}<br>Matrícula: ${esc(colab.matricula || '—')}<hr>`
+      + `Data: ${br(m.data)}<br>Hora: <b>${esc(m.hora.slice(0, 5))}</b><br>`
+      + `Local: ${m.dentro_local === true ? 'na imobiliária' : m.dentro_local === false ? 'fora da imobiliária' : 'não conferido'}${m.distancia_m != null ? ` (a ${esc(m.distancia_m)} m)` : ''}<br>`
+      + `Origem: ${m.origem === 'rh' ? 'lançado pelo RH' : 'app do colaborador'}<hr>`
+      + `Nº do comprovante (NSR): <b>${String(m.nsr).padStart(9, '0')}</b><br>Registrado em: ${esc(new Date(m.registrado_em).toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo' }))}`
+      + (m.avaliacao === 'desconsiderada' ? '<hr><b>Marcação desconsiderada pelo RH.</b>' : '');
+  }
+
+  window.DP = { HASH_INICIAL, sb, esc, $, br, DOW, ORD, ORDL, erroMsg, ok, carregar, enviarArquivo, abrirArquivo, tema, comprovanteHTML };
+})();

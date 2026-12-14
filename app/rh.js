@@ -1,0 +1,261 @@
+/* DP Park Sul · painel do RH */
+(function () {
+  'use strict';
+  const { sb, esc, $, br, DOW, ORD, ORDL, erroMsg, ok, carregar, enviarArquivo, abrirArquivo, tema, comprovanteHTML } = window.DP;
+  const P = window.PontoCalc;
+  let ctx = null, aba = 'hoje';
+  const ativos = () => ctx.colaboradores.filter(c => c.ativo).sort((a, b) => a.nome.localeCompare(b.nome));
+  const col = id => ctx.colaboradores.find(c => c.id === id);
+  const primeiro = c => c ? c.nome.split(' ')[0] : '—';
+  const sinalCls = m => m > 0 ? 'pos' : m < 0 ? 'neg' : '';
+  const parseSaldo = s => { s = String(s || '').trim(); if (!s) return 0; if (!/^-?\d{1,4}(:\d{2})?$/.test(s)) throw new Error('Saldo inválido. Use o formato -18:00 ou 4:30.'); const neg = s.startsWith('-'); const [h, m] = s.replace('-', '').split(':').map(Number); return (neg ? -1 : 1) * (h * 60 + (m || 0)); };
+  const fmtSaldo = m => (m < 0 ? '-' : '') + Math.floor(Math.abs(m) / 60) + ':' + String(Math.abs(m) % 60).padStart(2, '0');
+
+  tema();
+  document.querySelectorAll('[data-close]').forEach(b => b.addEventListener('click', () => b.closest('dialog').close()));
+
+  /* ---------- login ---------- */
+  $('#fLogin').addEventListener('submit', async e => {
+    e.preventDefault(); $('#lMsg').textContent = '';
+    const { error } = await sb.auth.signInWithPassword({ email: $('#lEmail').value.trim(), password: $('#lSenha').value });
+    if (error) $('#lMsg').textContent = /invalid/i.test(error.message) ? 'E-mail ou senha incorretos.' : erroMsg(error); else iniciar();
+  });
+  $('#sair').addEventListener('click', async () => { await sb.auth.signOut(); location.reload(); });
+
+  async function iniciar() {
+    const { data } = await sb.auth.getSession();
+    if (!data.session) { $('#v-login').hidden = false; return; }
+    try {
+      await sb.rpc('vincular_conta');
+      const rh = ok(await sb.rpc('sou_rh'));
+      if (!rh) { $('#v-login').hidden = false; $('#lMsg').textContent = 'Este acesso é só do RH. Para bater ponto, use o app do ponto.'; await sb.auth.signOut(); return; }
+      $('#v-login').hidden = true; $('#v-rh').hidden = false; $('#sair').hidden = false;
+      await recarregar();
+      ['marcacoes', 'ajustes', 'abonos', 'autorizacoes_folga'].reduce((ch, t) => ch.on('postgres_changes', { event: '*', schema: 'public', table: t }, agendar), sb.channel('rh')).subscribe();
+      setInterval(() => recarregar().catch(() => {}), 120000);
+    } catch (e) { $('#status').textContent = 'Não foi possível carregar: ' + erroMsg(e); }
+  }
+  let tAg = null; function agendar() { clearTimeout(tAg); tAg = setTimeout(() => recarregar().catch(() => {}), 800); }
+  async function recarregar() {
+    const hoje = P.hojeSP();
+    const desde = [P.addDia(hoje, -400), '2026-12-01'].sort().pop();
+    ctx = await carregar(desde);
+    $('#status').textContent = 'Atualizado às ' + new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+    render();
+  }
+
+  /* ---------- abas ---------- */
+  document.querySelectorAll('#rhnav button').forEach(b => b.addEventListener('click', () => { aba = b.dataset.t; render(); }));
+  function render() {
+    if (!ctx) return;
+    document.querySelectorAll('#rhnav button').forEach(b => b.setAttribute('aria-current', b.dataset.t === aba ? 'page' : 'false'));
+    ['hoje', 'pend', 'espelho', 'equipe', 'config'].forEach(t => { $('#t-' + t).hidden = t !== aba; });
+    $('#hData').textContent = new Date().toLocaleDateString('pt-BR', { timeZone: 'America/Sao_Paulo', weekday: 'long', day: 'numeric', month: 'long' });
+    $('#hIni').textContent = br(ctx.config.inicio_banco);
+    const pend = P.pendencias(ctx, ctx.colaboradores);
+    $('#nPend').textContent = pend.length ? `(${pend.length})` : '';
+    if (aba === 'hoje') renderHoje();
+    if (aba === 'pend') renderPend(pend);
+    if (aba === 'espelho') renderEspelho();
+    if (aba === 'equipe') renderEquipe();
+    if (aba === 'config') renderConfig();
+  }
+
+  /* ---------- hoje ---------- */
+  function renderHoje() {
+    const hoje = P.hojeSP(); let trabalhando = 0, semMarca = 0, fora = 0;
+    const rows = ativos().map(c => {
+      const d = P.calcDia(ctx, c, hoje, hoje); const n = d.m.filter(Boolean).length;
+      if (n && n < 4 && n !== 2) trabalhando++; if (!n && d.J && d.tipo !== 'abono') semMarca++;
+      if (d.slots.some(s => s.marcacao && s.marcacao.dentro_local === false)) fora++;
+      const banco = P.bancoAte(ctx, c, hoje, hoje);
+      const sit = d.tipo === 'abono' ? d.txt : !d.J ? (n ? d.txt : 'Folga') : !n ? 'Ainda não marcou' : n === 1 || n === 3 ? 'Trabalhando' : n === 2 ? 'No almoço' : 'Encerrou o dia';
+      return `<tr><td><b>${esc(c.nome)}</b><br><small style="color:var(--mute)">${esc(c.cargo || '')}</small></td>${d.slots.map(s => `<td class="h${s.marcacao && s.marcacao.dentro_local === false ? ' fora' : ''}">${esc(s.hora)}</td>`).join('')}<td>${esc(sit)}</td><td class="${sinalCls(banco)}">${P.sinal(banco)}</td></tr>`;
+    });
+    $('#hTb').innerHTML = rows.join('') || '<tr><td colspan="7" class="note">Nenhum colaborador cadastrado.</td></tr>';
+    const pend = P.pendencias(ctx, ctx.colaboradores).length;
+    $('#hStats').innerHTML = [[trabalhando, 'trabalhando agora'], [semMarca, 'ainda não marcaram hoje'], [fora, 'marcaram fora do local hoje'], [pend, 'pendências para você']].map(([n, t]) => `<div class="stat"><b>${n}</b><span>${t}</span></div>`).join('');
+  }
+
+  /* ---------- pendências ---------- */
+  function renderPend(l) {
+    const dd = ds => `${DOW[P.dow(ds)]} ${br(ds)}`;
+    $('#pList').innerHTML = l.length ? l.map(x => {
+      const nm = `<b>${esc(primeiro(col(x.colaborador_id)))}</b> · ${dd(x.data)}`;
+      if (x.tipo === 'ajuste') { const a = x.item; const atual = P.marcasDoDia(ctx, a.colaborador_id, a.data).slots[a.ordem - 1].hora || 'vazio';
+        return `<div><span class="t">${nm} · pede ${ORDL[a.ordem - 1]} às <b>${esc((a.hora || '').slice(0, 5))}</b> (no espelho: ${esc(atual)}) · ${esc(a.motivo)}</span><button class="btn sm" data-ajok="${a.id}">Aprovar</button><button class="btn ghost sm" data-ajno="${a.id}">Recusar</button></div>`; }
+      if (x.tipo === 'abono') { const a = x.item;
+        return `<div><span class="t">${nm} · ${esc(a.motivo)} · ${a.inicio ? `${a.inicio.slice(0, 5)} às ${a.fim.slice(0, 5)}` : 'dia inteiro'}${a.observacao ? ' · ' + esc(a.observacao) : ''}${a.anexo_drive_id ? ` · <button class="link" data-arq="${esc(a.anexo_drive_id)}">ver ${esc(a.anexo_nome || 'arquivo')}</button>` : ' · sem anexo'}</span><button class="btn sm" data-abok="${a.id}">Abonar</button><button class="btn ghost sm" data-abno="${a.id}">Recusar</button></div>`; }
+      if (x.tipo === 'local') { const m = x.item;
+        return `<div><span class="t">${nm} · ${esc(m.hora.slice(0, 5))} fora da imobiliária${m.distancia_m != null ? ` (a ${m.distancia_m >= 1000 ? (m.distancia_m / 1000).toFixed(1).replace('.', ',') + ' km' : m.distancia_m + ' m'})` : ' (sem localização)'}${m.ip ? ' · IP ' + esc(m.ip) : ''}${m.lat != null ? ` · <a class="link" target="_blank" rel="noopener noreferrer" href="https://www.google.com/maps?q=${encodeURIComponent(m.lat + ',' + m.lng)}">ver no mapa</a>` : ''}</span><button class="btn sm" data-mok="${m.id}">Aceitar</button><button class="btn ghost sm" data-mno="${m.id}">Desconsiderar</button></div>`; }
+      if (x.tipo === 'folga') { const d = x.item;
+        return `<div><span class="t">${nm} · trabalhou em ${d.feriado ? 'feriado (' + esc(d.feriado.nome) + ')' : 'dia de folga'} · ${esc(d.m.filter(Boolean).join(' – '))}${d.worked > 0 ? ' · ' + P.fmt(d.worked) : ''}</span><button class="btn sm" data-fok="${esc(x.colaborador_id)}|${x.data}">Autorizar</button><button class="btn ghost sm" data-fno="${esc(x.colaborador_id)}|${x.data}">Recusar</button></div>`; }
+      return `<div><span class="t">${nm} · marcação incompleta (${esc(x.item.m.map(v => v || '—').join(' · '))})</span><button class="btn ghost sm" data-ver="${esc(x.colaborador_id)}|${x.data}">Abrir no espelho</button></div>`;
+    }).join('') : '<div><span class="t">Nada pendente. Tudo em dia.</span></div>';
+  }
+  async function acao(fn, args, b) { b.disabled = true; try { ok(await sb.rpc(fn, args)); await recarregar(); } catch (e) { alert(erroMsg(e)); b.disabled = false; } }
+  document.addEventListener('click', e => {
+    const b = e.target.closest('button,a'); if (!b || !b.dataset) return; const d = b.dataset;
+    if (d.ajok) acao('decidir_ajuste', { p_id: +d.ajok, p_aprovar: true }, b);
+    if (d.ajno) acao('decidir_ajuste', { p_id: +d.ajno, p_aprovar: false }, b);
+    if (d.abok) acao('decidir_abono', { p_id: +d.abok, p_aprovar: true }, b);
+    if (d.abno) acao('decidir_abono', { p_id: +d.abno, p_aprovar: false }, b);
+    if (d.mok) acao('avaliar_marcacao', { p_id: +d.mok, p_aceitar: true }, b);
+    if (d.mno) { if (confirm('Desconsiderar esta marcação? Ela continua guardada, mas sai do cálculo.')) acao('avaliar_marcacao', { p_id: +d.mno, p_aceitar: false }, b); }
+    if (d.fok || d.fno) { const [c, ds] = (d.fok || d.fno).split('|'); acao('decidir_folga', { p_colaborador: c, p_data: ds, p_aprovar: !!d.fok }, b); }
+    if (d.arq) abrirArquivo(d.arq);
+    if (d.ver) { const [c, ds] = d.ver.split('|'); aba = 'espelho'; $('#eCol').value = c; $('#eMes').value = ds.slice(0, 7); render(); }
+    if (d.nsr) { const m = ctx.marcacoes.find(x => String(x.nsr) === d.nsr); if (m) { $('#compB').innerHTML = comprovanteHTML(m, col(m.colaborador_id)); $('#dComp').showModal(); } }
+  });
+
+  /* ---------- espelho ---------- */
+  $('#eMes').value = P.hojeSP().slice(0, 7);
+  $('#eCol').addEventListener('change', renderEspelho); $('#eMes').addEventListener('change', renderEspelho);
+  function linhasEspelho(c, ym) { const hoje = P.hojeSP(); return P.diasDoMes(ym).map(ds => P.calcDia(ctx, c, ds, hoje)); }
+  function renderEspelho() {
+    const sel = $('#eCol'); const cur = sel.value;
+    sel.innerHTML = ativos().map(c => `<option value="${esc(c.id)}">${esc(c.nome)}</option>`).join(''); if (cur) sel.value = cur;
+    const c = col(sel.value); if (!c) { $('#eTb').innerHTML = ''; return; }
+    const ym = $('#eMes').value || P.hojeSP().slice(0, 7); const hoje = P.hojeSP();
+    const dias = linhasEspelho(c, ym); let tot = 0, cr = 0, db = 0, trab = 0;
+    $('#eTb').innerHTML = dias.map(d => {
+      tot += d.saldo; if (d.saldo > 0) cr += d.saldo; else db += d.saldo; if (d.worked > 0 && !['fora', 'antes'].includes(d.tipo)) trab += d.worked;
+      const off = ['folga', 'extra'].includes(d.tipo) || (d.tipo === 'futuro' && !d.J);
+      const cel = d.slots.map((s, i) => {
+        const tip = [s.marcacao ? `Registrado ${s.marcacao.hora.slice(0, 5)} · nº ${s.marcacao.nsr}${s.marcacao.ip ? ' · IP ' + s.marcacao.ip : ''}` : '', s.ajuste ? `Ajustado de ${s.original || 'vazio'} para ${s.hora || 'vazio'} (${s.ajuste.motivo})` : '', s.pendente ? `Pedido: ${(s.pendente.hora || '').slice(0, 5)} (${s.pendente.motivo})` : ''].filter(Boolean).join(' · ');
+        const cls = `h${s.ajuste ? ' adj' : ''}${s.marcacao && s.marcacao.dentro_local === false && s.marcacao.avaliacao !== 'aceita' ? ' fora' : ''}${s.pendente ? ' pend' : ''}`;
+        return `<td class="${cls}" title="${esc(tip)}">${s.marcacao && !s.ajuste ? `<button class="link" style="padding:0;text-decoration:none;color:inherit" data-nsr="${esc(s.marcacao.nsr)}">${esc(s.hora)}</button>` : esc(s.hora)}</td>`;
+      }).join('');
+      const pode = d.ds <= hoje && !['fora'].includes(d.tipo);
+      return `<tr class="${off ? 'off' : ''}"><td><b>${DOW[P.dow(d.ds)]} ${d.ds.slice(8)}</b></td>${cel}<td>${d.worked > 0 ? P.fmt(d.worked) : ''}</td><td class="${sinalCls(d.saldo)}">${d.saldo ? P.sinal(d.saldo) : ''}</td><td>${esc(d.txt)}</td><td class="noprint">${pode ? `<button class="btn ghost sm" data-aj="${d.ds}">Ajustar</button> <button class="btn ghost sm" data-ab="${d.ds}">Abonar</button>` : ''}</td></tr>`;
+    }).join('');
+    const ult = [P.diasDoMes(ym).pop(), hoje].sort()[0];
+    const banco = P.bancoAte(ctx, c, ult, hoje);
+    $('#eStats').innerHTML = [[P.fmt(trab), 'trabalhadas no mês'], [P.sinal(tot), 'saldo do mês', sinalCls(tot)], [P.sinal(cr), 'a mais'], [P.sinal(db), 'a menos'], [P.sinal(banco), `banco em ${br(ult)}`, sinalCls(banco)]]
+      .map(([v, t, k]) => `<div class="stat"><b class="${k || ''}">${v}</b><span>${t}</span></div>`).join('');
+    const abs = ctx.abonos.filter(a => a.colaborador_id === c.id && a.data.startsWith(ym));
+    $('#eAbList').innerHTML = abs.length ? abs.map(a => `<div><span><b>${br(a.data)}</b> · ${esc(a.motivo)} · ${a.inicio ? `${a.inicio.slice(0, 5)} às ${a.fim.slice(0, 5)}` : 'dia inteiro'}${a.observacao ? '<br><small>' + esc(a.observacao) + '</small>' : ''}</span><span class="r">${a.anexo_drive_id ? `<button class="link" data-arq="${esc(a.anexo_drive_id)}">ver anexo</button> · ` : ''}<span class="pill ${a.status === 'aprovado' ? 'ok' : a.status === 'pendente' ? 'warn' : 'mute'}">${esc(a.status)}</span></span></div>`).join('') : '<p class="note" style="margin:0">Nenhum abono neste mês.</p>';
+  }
+  $('#eTb').addEventListener('click', e => { const b = e.target.closest('[data-aj],[data-ab]'); if (!b) return; if (b.dataset.aj) abrirAjuste(b.dataset.aj); else abrirAbono(b.dataset.ab); });
+  $('#eAb').addEventListener('click', () => abrirAbono(P.hojeSP()));
+  $('#ePrint').addEventListener('click', () => print());
+  $('#eCsv').addEventListener('click', () => {
+    const c = col($('#eCol').value); if (!c) return; const ym = $('#eMes').value;
+    const q = v => `"${String(v ?? '').replace(/"/g, '""').replace(/^([=+\-@\t\r])/, "'$1")}"`;
+    const linhas = [['Data', 'Dia', 'Entrada', 'Saída almoço', 'Volta', 'Saída', 'Trabalhado', 'Saldo (min)', 'Situação']]
+      .concat(linhasEspelho(c, ym).map(d => [br(d.ds), DOW[P.dow(d.ds)], ...d.m, d.worked > 0 ? P.fmt(d.worked) : '', d.saldo, d.txt]));
+    const blob = new Blob(['﻿' + linhas.map(l => l.map(q).join(';')).join('\r\n')], { type: 'text/csv;charset=utf-8' });
+    const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = `ponto-${c.nome.split(' ')[0].toLowerCase()}-${ym}.csv`; a.click();
+  });
+
+  function abrirAjuste(ds) {
+    const c = col($('#eCol').value); if (!c) return;
+    $('#ajData').value = ds; $('#ajData').max = P.hojeSP();
+    const k = P.marcasDoDia(ctx, c.id, ds).m.findIndex(v => !v);
+    $('#ajOrdem').value = String(k < 0 ? 1 : k + 1); $('#ajHora').value = ''; $('#ajMotivo').value = ''; $('#ajMsg').textContent = '';
+    ajInfo(); $('#dAj').showModal();
+  }
+  function ajInfo() { const c = col($('#eCol').value); const s = P.marcasDoDia(ctx, c.id, $('#ajData').value).slots[+$('#ajOrdem').value - 1];
+    $('#ajInfo').textContent = `${c.nome} · no espelho: ${s.hora || 'vazio'}${s.original && s.original !== s.hora ? ` (registrado originalmente às ${s.original})` : ''}. O registro original nunca é apagado.`;
+    if (!$('#ajHora').value) $('#ajHora').value = s.hora || ''; }
+  $('#ajData').addEventListener('change', ajInfo); $('#ajOrdem').addEventListener('change', () => { $('#ajHora').value = ''; ajInfo(); });
+  $('#fAj').addEventListener('submit', async e => {
+    e.preventDefault(); $('#ajOk').disabled = true;
+    try { ok(await sb.rpc('salvar_ajuste', { p_colaborador: $('#eCol').value, p_data: $('#ajData').value, p_ordem: +$('#ajOrdem').value, p_hora: $('#ajHora').value || null, p_motivo: $('#ajMotivo').value }));
+      $('#dAj').close(); await recarregar(); }
+    catch (err) { $('#ajMsg').textContent = erroMsg(err); } finally { $('#ajOk').disabled = false; }
+  });
+
+  function abrirAbono(ds) { $('#fAb').reset(); $('#abData').value = ds; $('#abHoras').hidden = true; $('#abMsg').textContent = ''; $('#dAb').showModal(); }
+  $('#abDia').addEventListener('change', () => { $('#abHoras').hidden = $('#abDia').checked; });
+  $('#fAb').addEventListener('submit', async e => {
+    e.preventDefault(); const msg = $('#abMsg'); msg.className = 'msg'; const dia = $('#abDia').checked; const cid = $('#eCol').value;
+    if (!dia && (!$('#abIni').value || !$('#abFim').value || $('#abFim').value <= $('#abIni').value)) { msg.className = 'msg err'; msg.textContent = 'Informe o horário de início e de fim.'; return; }
+    $('#abOk').disabled = true;
+    try {
+      let anexo = null; const f = $('#abArq').files[0];
+      if (f) { msg.textContent = 'Enviando o arquivo para o Drive…'; anexo = await enviarArquivo(f, cid); }
+      ok(await sb.rpc('salvar_abono', { p_colaborador: cid, p_data: $('#abData').value, p_inicio: dia ? null : $('#abIni').value, p_fim: dia ? null : $('#abFim').value,
+        p_motivo: $('#abMotivo').value, p_observacao: $('#abObs').value, p_anexo_drive_id: anexo ? anexo.id : null, p_anexo_nome: anexo ? anexo.nome : null }));
+      $('#dAb').close(); await recarregar();
+    } catch (err) { msg.className = 'msg err'; msg.textContent = erroMsg(err); } finally { $('#abOk').disabled = false; }
+  });
+
+  /* ---------- equipe e jornada ---------- */
+  let editando = null;
+  function renderEquipe() {
+    $('#qTb').innerHTML = ctx.colaboradores.slice().sort((a, b) => (b.ativo - a.ativo) || a.nome.localeCompare(b.nome)).map(c => `<tr style="${c.ativo ? '' : 'opacity:.55'}"><td><b>${esc(c.nome)}</b></td><td>${esc(c.email)}${c.user_id ? '' : ' <span class="pill warn">sem login ainda</span>'}</td><td>${esc(c.cargo || '')}</td><td>${br(c.admissao)}</td><td>${fmtSaldo(c.saldo_inicial_min || 0)}</td><td>${c.rh ? '<span class="pill ok">RH</span>' : 'Colaborador'}${c.ativo ? '' : ' · inativo'}</td><td><button class="btn ghost sm" data-ed="${esc(c.id)}">Editar</button></td></tr>`).join('');
+    const js = ctx.jornadas.slice().sort((a, b) => b.vigente_desde.localeCompare(a.vigente_desde));
+    $('#qJList').innerHTML = js.map(j => `<div><span><b>${j.colaborador_id ? esc(col(j.colaborador_id)?.nome || '—') : 'Toda a equipe'}</b> · a partir de ${br(j.vigente_desde)}<br><small>${[1, 2, 3, 4, 5, 6, 0].filter(d => j.dias[d]).map(d => `${DOW[d]} ${esc(j.dias[d].ini)}–${esc(j.dias[d].fim)}`).join(' · ')} · almoço ${esc((Object.values(j.dias)[0] || {}).intervalo || 0)} min</small></span></div>`).join('');
+  }
+  $('#qTb').addEventListener('click', e => { const b = e.target.closest('[data-ed]'); if (b) abrirCol(col(b.dataset.ed)); });
+  $('#qNovo').addEventListener('click', () => abrirCol(null));
+  function abrirCol(c) {
+    editando = c; $('#colT').textContent = c ? c.nome : 'Novo colaborador'; $('#qMsg').textContent = '';
+    $('#qNome').value = c?.nome || ''; $('#qEmail').value = c?.email || ''; $('#qMat').value = c?.matricula || ''; $('#qCargo').value = c?.cargo || '';
+    $('#qAdm').value = c?.admissao || ''; $('#qDem').value = c?.desligamento || ''; $('#qSaldo').value = c ? fmtSaldo(c.saldo_inicial_min || 0) : '0:00';
+    $('#qRh').checked = !!c?.rh; $('#qAtivo').checked = c ? c.ativo : true; $('#dCol').showModal();
+  }
+  $('#fCol').addEventListener('submit', async e => {
+    e.preventDefault();
+    try {
+      const d = { nome: $('#qNome').value.trim(), email: $('#qEmail').value.trim().toLowerCase(), matricula: $('#qMat').value.trim() || null, cargo: $('#qCargo').value.trim() || null,
+        admissao: $('#qAdm').value, desligamento: $('#qDem').value || null, saldo_inicial_min: parseSaldo($('#qSaldo').value), rh: $('#qRh').checked, ativo: $('#qAtivo').checked };
+      if (d.desligamento) d.ativo = false;
+      const r = editando ? await sb.from('colaboradores').update(d).eq('id', editando.id) : await sb.from('colaboradores').insert(d);
+      ok(r); $('#dCol').close(); await recarregar();
+    } catch (err) { $('#qMsg').textContent = /duplicate/.test(erroMsg(err)) ? 'Já existe alguém com este e-mail.' : erroMsg(err); }
+  });
+
+  $('#qJor').addEventListener('click', () => {
+    $('#jPara').innerHTML = '<option value="">Toda a equipe</option>' + ativos().map(c => `<option value="${esc(c.id)}">${esc(c.nome)}</option>`).join('');
+    $('#jDesde').value = P.hojeSP(); $('#jMsg').textContent = '';
+    const base = ctx.jornadas.filter(j => !j.colaborador_id).sort((a, b) => b.vigente_desde.localeCompare(a.vigente_desde))[0]?.dias || {};
+    $('#jDias').innerHTML = [1, 2, 3, 4, 5, 6, 0].map(d => `<div class="row" style="align-items:flex-end"><label style="flex:0 0 50px;padding-bottom:14px">${DOW[d]}</label><label>Início<input type="time" data-d="${d}" data-k="ini" value="${esc(base[d]?.ini || '')}"></label><label>Fim<input type="time" data-d="${d}" data-k="fim" value="${esc(base[d]?.fim || '')}"></label><label>Almoço (min)<input type="number" min="0" max="240" data-d="${d}" data-k="intervalo" value="${esc(base[d]?.intervalo ?? '')}"></label></div>`).join('');
+    $('#dJor').showModal();
+  });
+  $('#fJor').addEventListener('submit', async e => {
+    e.preventDefault(); const dias = {};
+    try {
+      for (let d = 0; d < 7; d++) {
+        const g = k => $(`#jDias [data-d="${d}"][data-k="${k}"]`).value; const ini = g('ini'), fim = g('fim');
+        if (!ini && !fim) continue; if (!ini || !fim || fim <= ini) throw new Error(`Confira o horário de ${DOW[d]}.`);
+        dias[d] = { ini, fim, intervalo: +g('intervalo') || 0 };
+      }
+      if (!Object.keys(dias).length) throw new Error('Preencha pelo menos um dia.');
+      ok(await sb.from('jornadas').upsert({ colaborador_id: $('#jPara').value || null, vigente_desde: $('#jDesde').value, dias }, { onConflict: 'colaborador_id,vigente_desde' }));
+      $('#dJor').close(); await recarregar();
+    } catch (err) { $('#jMsg').textContent = erroMsg(err); }
+  });
+
+  /* ---------- local e feriados ---------- */
+  function renderConfig() {
+    const c = ctx.config;
+    if (!$('#fLoc').dataset.ok) { $('#cEnd').value = c.endereco || ''; $('#cLat').value = c.local_lat ?? ''; $('#cLng').value = c.local_lng ?? ''; $('#cRaio').value = c.raio_m; $('#cIps').value = (c.ips_permitidos || []).join(', '); $('#fLoc').dataset.ok = 1; }
+    const ips = [...new Set(ctx.marcacoes.slice(-60).map(m => m.ip).filter(Boolean))].slice(-5);
+    $('#cIpDica').textContent = ips.length ? 'IPs das marcações mais recentes: ' + ips.join(', ') + '. Bata um ponto de dentro da imobiliária para descobrir o IP de lá.' : 'Bata um ponto de dentro da imobiliária e o IP de lá aparece aqui.';
+    $('#fList').innerHTML = ctx.feriados.filter(f => f.data >= P.addDia(P.hojeSP(), -30)).map(f => `<div><span><b>${br(f.data)}</b> · ${esc(f.nome)}</span><button class="btn ghost sm r" data-fdel="${f.data}">Remover</button></div>`).join('') || '<p class="note">Nenhum feriado cadastrado.</p>';
+  }
+  $('#cAqui').addEventListener('click', () => {
+    $('#cMsg').textContent = 'Buscando sua localização…';
+    navigator.geolocation.getCurrentPosition(p => { $('#cLat').value = p.coords.latitude.toFixed(6); $('#cLng').value = p.coords.longitude.toFixed(6); $('#cMsg').textContent = `Localização obtida (precisão de ${Math.round(p.coords.accuracy)} m). Clique em Salvar.`; },
+      () => { $('#cMsg').textContent = 'Não foi possível obter a localização.'; }, { enableHighAccuracy: true, timeout: 15000 });
+  });
+  $('#fLoc').addEventListener('submit', async e => {
+    e.preventDefault(); const num = v => v === '' ? null : +String(v).replace(',', '.');
+    const lat = num($('#cLat').value), lng = num($('#cLng').value);
+    if ((lat !== null && (!isFinite(lat) || Math.abs(lat) > 90)) || (lng !== null && (!isFinite(lng) || Math.abs(lng) > 180)) || (lat === null) !== (lng === null)) { $('#cMsg').textContent = 'Latitude ou longitude inválida.'; return; }
+    const ips = $('#cIps').value.split(/[\s,;]+/).filter(Boolean);
+    if (ips.some(ip => !/^[0-9a-f:.]{3,45}$/i.test(ip))) { $('#cMsg').textContent = 'Algum IP está em formato inválido.'; return; }
+    try { ok(await sb.from('config').update({ endereco: $('#cEnd').value.trim() || null, local_lat: lat, local_lng: lng, raio_m: +$('#cRaio').value || 150, ips_permitidos: ips }).eq('id', 1));
+      $('#cMsg').textContent = 'Salvo.'; delete $('#fLoc').dataset.ok; await recarregar(); }
+    catch (err) { $('#cMsg').textContent = erroMsg(err); }
+  });
+  $('#fFer').addEventListener('submit', async e => {
+    e.preventDefault();
+    try { ok(await sb.from('feriados').upsert({ data: $('#fData').value, nome: $('#fNome').value.trim() })); $('#fFer').reset(); await recarregar(); } catch (err) { alert(erroMsg(err)); }
+  });
+  $('#fList').addEventListener('click', async e => { const b = e.target.closest('[data-fdel]'); if (!b) return; try { ok(await sb.from('feriados').delete().eq('data', b.dataset.fdel)); await recarregar(); } catch (err) { alert(erroMsg(err)); } });
+
+  iniciar();
+})();
