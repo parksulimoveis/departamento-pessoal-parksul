@@ -24,7 +24,7 @@ create table if not exists public.config (
   ips_permitidos      text[] not null default '{}',   -- IP público da internet da imobiliária
   tolerancia_marcacao int  not null default 5,         -- minutos por marcação (CLT art. 58 §1º)
   tolerancia_dia      int  not null default 10,        -- limite no dia
-  inicio_banco        date not null default '2026-12-04'
+  inicio_banco        date not null default '2026-12-16'
 );
 insert into public.config (id) values (1) on conflict do nothing;
 
