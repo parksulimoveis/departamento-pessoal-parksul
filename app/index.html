@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0B1628">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Ponto Park Sul">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: blob:; connect-src 'self' https://*.supabase.co wss://*.supabase.co https://script.google.com https://script.googleusercontent.com; frame-ancestors 'none'; base-uri 'none'; form-action 'none'">
+<title>DP Park Sul Imóveis</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;500;600;700&family=Jost:wght@300;500;600;700&family=IBM+Plex+Mono:wght@500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="styles.css?v=13">
+</head>
+<body>
+<header class="top"><div class="in">
+  <a class="lg" href="./"><span>PARK<i>|</i>SUL</span><small>IMÓVEIS</small></a>
+  <span class="mod">Departamento Pessoal</span>
+  <span class="sp"></span>
+  <button class="ib" id="tema" type="button" aria-label="Alternar tema claro ou azul"><svg viewBox="0 0 24 24"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg></button>
+  <button class="ib" id="sair" type="button" hidden>Sair</button>
+</div><div class="cline"></div></header>
+
+<main>
+  <!-- Login -->
+  <section id="v-login" class="gate" hidden>
+    <form id="fLogin" class="gbox">
+      <div class="glogo"><img src="logo-branco.png?v=13" alt="Park Sul Imóveis"><span>Departamento Pessoal</span></div>
+      <label class="f">E-mail<input class="inp" id="lEmail" name="email" type="email" autocomplete="username webauthn" inputmode="email" required></label>
+      <label class="f">Senha<span class="pwbox"><input class="inp" id="lSenha" name="password" type="password" autocomplete="current-password webauthn" required><button type="button" class="pweye" aria-label="Mostrar senha" aria-pressed="false"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg></button></span></label>
+      <p class="err" id="lMsg" role="alert"></p>
+      <div class="grow"><button class="gok">Entrar</button><button type="button" class="gbio" id="lRosto" aria-label="Entrar com o rosto" title="Entrar com o rosto"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 8V5.5A2.5 2.5 0 0 1 5.5 3H8M16 3h2.5A2.5 2.5 0 0 1 21 5.5V8M21 16v2.5a2.5 2.5 0 0 1-2.5 2.5H16M8 21H5.5A2.5 2.5 0 0 1 3 18.5V16"/><circle cx="12" cy="10" r="3"/><path d="M7.5 17.5c1-2 2.6-3 4.5-3s3.5 1 4.5 3"/></svg></button></div>
+      <div class="glinks"><button type="button" class="gesq" id="lPrim">Primeiro acesso</button><button type="button" class="gesq" id="lReset">Esqueci minha senha</button></div>
+      <p class="gnote">Tá sem acesso? Fale com a gerência.</p>
+    </form>
+  </section>
+
+  <section id="v-senha" class="gate" hidden>
+    <form id="fSenha" class="gbox">
+      <div class="glogo"><img src="logo-branco.png?v=13" alt="Park Sul Imóveis"><span>Departamento Pessoal</span></div>
+      <p class="gmsg">Crie sua senha. Use pelo menos 8 caracteres.</p>
+      <label class="f">Nova senha<span class="pwbox"><input class="inp" id="nSenha" type="password" autocomplete="new-password" minlength="8" required><button type="button" class="pweye" aria-label="Mostrar senha" aria-pressed="false"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg></button></span></label>
+      <p class="err" id="nMsg" role="alert"></p>
+      <button class="gok">Salvar senha</button>
+    </form>
+  </section>
+
+  <!-- Bater ponto -->
+  <section id="v-ponto" hidden>
+    <p class="eyebrow" id="pData"></p>
+    <h1 id="pOla">Olá.</h1>
+    <div class="grid2" style="margin-top:18px">
+      <div class="card">
+        <div class="sec"><span>Bater ponto</span><span id="pDia"></span></div>
+        <div class="clock" id="pClock">--:--</div>
+        <p class="next" id="pNext"></p>
+        <div id="pConf"></div>
+        <button class="bigbtn" id="pBater" type="button" disabled>Carregando…</button>
+        <div class="marks" id="pMarks"></div>
+        <p class="msg" id="pMsg" role="status"></p>
+      </div>
+      <div class="card">
+        <div class="sec"><span>Meu banco de horas</span></div>
+        <div class="big" id="bTotal">—</div>
+        <p class="note" id="bTxt" style="margin:0"></p>
+        <div class="minis" id="bMes"></div>
+        <p class="note" id="bJor"></p>
+      </div>
+    </div>
+    <p class="note">A marcação usa a hora do servidor e confere se você está na imobiliária. Guardamos só a localização do momento da marcação, para o controle de jornada. Ninguém é rastreado.</p>
+  </section>
+
+  <!-- Espelho -->
+  <section id="v-espelho" hidden>
+    <h1>Meu espelho de ponto</h1>
+    <p class="sub">Esqueceu de marcar ou marcou errado? Toque em "Ajustar" no dia. O RH aprova e o horário original fica guardado.</p>
+    <div class="bar"><label>Mês<input id="eMes" type="month"></label></div>
+    <div class="card scroll" style="padding:0"><table><thead><tr><th>Dia</th><th>Entrada</th><th>Almoço</th><th>Volta</th><th>Saída</th><th>Trabalhado</th><th>Saldo</th><th>Situação</th><th></th></tr></thead><tbody id="eTb"></tbody></table></div>
+    <p class="note">Sublinhado tracejado: horário ajustado. Em cobre: marcado fora da imobiliária. Bolinha: ajuste aguardando o RH.</p>
+  </section>
+
+  <!-- Atestados e abonos -->
+  <section id="v-atestados" hidden>
+    <h1>Atestados e abonos</h1>
+    <p class="sub">Mande o atestado ou a declaração. O RH confere e abona o dia ou as horas.</p>
+    <div class="grid2">
+      <form id="fAb" class="card">
+        <h2>Enviar</h2>
+        <label>Dia<input id="aData" type="date" required></label>
+        <label>Motivo<select id="aMotivo"><option>Atestado médico</option><option>Declaração de comparecimento</option><option>Outro</option></select></label>
+        <label><input type="checkbox" id="aDia" checked>O dia inteiro</label>
+        <div class="row" id="aHoras" hidden><label>Das<input id="aIni" type="time"></label><label>Até<input id="aFim" type="time"></label></div>
+        <label>Observação (opcional)<input id="aObs" maxlength="300"></label>
+        <label>Arquivo (PDF ou foto, até 10 MB)<input id="aArq" type="file" accept="application/pdf,image/png,image/jpeg"></label>
+        <button class="btn" id="aOk" style="width:100%">Enviar para o RH</button>
+        <p class="msg" id="aMsg" role="status"></p>
+      </form>
+      <div class="card"><h2>Enviados</h2><div class="list" id="aList"></div></div>
+    </div>
+  </section>
+
+  <!-- Comprovantes -->
+  <section id="v-comprovantes" hidden>
+    <h1>Meus comprovantes</h1>
+    <p class="sub">Cada marcação gera um comprovante com número próprio.</p>
+    <div class="card"><div class="list" id="cList"></div></div>
+  </section>
+
+  <p class="note" id="status" style="text-align:center"></p>
+</main>
+
+<nav class="tabs" id="tabs" hidden>
+  <button data-v="ponto"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>Ponto</button>
+  <button data-v="espelho"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="17" rx="2"/><path d="M3 9h18M8 2v4M16 2v4M7 13h4M7 17h8"/></svg>Espelho</button>
+  <button data-v="atestados"><svg viewBox="0 0 24 24"><path d="M6 2h9l5 5v15H6zM14 2v6h6M12 11v6M9 14h6"/></svg>Atestados</button>
+  <button data-v="comprovantes"><svg viewBox="0 0 24 24"><path d="M6 2h12v20l-3-2-3 2-3-2-3 2zM9 7h6M9 11h6M9 15h4"/></svg>Comprovantes</button>
+</nav>
+
+<dialog id="dAj"><form id="fAj">
+  <div class="dh"><h2>Pedir ajuste</h2><button type="button" class="x" data-close aria-label="Fechar">×</button></div>
+  <div class="db">
+    <p class="note" id="ajInfo" style="margin:0 0 14px"></p>
+    <div class="row"><label>Dia<input id="ajData" type="date" required></label>
+      <label>Marcação<select id="ajOrdem"><option value="1">Entrada</option><option value="2">Saída para o almoço</option><option value="3">Volta do almoço</option><option value="4">Saída</option></select></label></div>
+    <label>Horário correto<input id="ajHora" type="time" required></label>
+    <label>Motivo<select id="ajMotivo"><option>Esqueci de marcar</option><option>Marquei errado</option><option>Sem internet ou app fora do ar</option><option>Serviço externo</option><option>Outro</option></select></label>
+    <label>Explique (opcional)<input id="ajTxt" maxlength="200"></label>
+    <p class="msg err" id="ajMsg" role="alert"></p>
+  </div>
+  <div class="df"><button class="btn" id="ajOk">Enviar pedido</button></div>
+</form></dialog>
+
+<dialog id="dComp">
+  <div class="dh"><h2>Comprovante</h2><button type="button" class="x" data-close aria-label="Fechar">×</button></div>
+  <div class="db"><div class="comp" id="compB"></div></div>
+  <div class="df"><button type="button" class="btn ghost" id="compP">Imprimir ou salvar PDF</button></div>
+</dialog>
+
+<script src="vendor/supabase-2.49.4.js"></script>
+<script src="config.js?v=13"></script>
+<script src="calc.js?v=13"></script>
+<script src="api.js?v=13"></script>
+<script src="app.js?v=13"></script>
+</body>
+</html>
