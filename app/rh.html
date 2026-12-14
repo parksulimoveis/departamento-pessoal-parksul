@@ -11,7 +11,7 @@
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;500;600;700&family=Jost:wght@300;500;600;700&family=IBM+Plex+Mono:wght@500&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="styles.css?v=10">
+<link rel="stylesheet" href="styles.css?v=11">
 </head>
 <body>
 <header class="top"><div class="in">
@@ -25,7 +25,7 @@
 <main>
   <section id="v-login" class="gate" hidden>
     <form id="fLogin" class="gbox">
-      <div class="glogo"><img src="logo-branco.png?v=10" alt="Park Sul Imóveis"><span>Departamento Pessoal</span></div>
+      <div class="glogo"><img src="logo-branco.png?v=11" alt="Park Sul Imóveis"><span>Departamento Pessoal</span></div>
       <label class="f">E-mail<input class="inp" id="lEmail" name="email" type="email" autocomplete="username webauthn" inputmode="email" required></label>
       <label class="f">Senha<span class="pwbox"><input class="inp" id="lSenha" name="password" type="password" autocomplete="current-password webauthn" required><button type="button" class="pweye" aria-label="Mostrar senha" aria-pressed="false"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg></button></span></label>
       <p class="err" id="lMsg" role="alert"></p>
@@ -37,7 +37,7 @@
 
   <section id="v-senha" class="gate" hidden>
     <form id="fSenha" class="gbox">
-      <div class="glogo"><img src="logo-branco.png?v=10" alt="Park Sul Imóveis"><span>Departamento Pessoal</span></div>
+      <div class="glogo"><img src="logo-branco.png?v=11" alt="Park Sul Imóveis"><span>Departamento Pessoal</span></div>
       <p class="gmsg">Crie sua senha. Use pelo menos 8 caracteres.</p>
       <label class="f">Nova senha<span class="pwbox"><input class="inp" id="nSenha" type="password" autocomplete="new-password" minlength="8" required><button type="button" class="pweye" aria-label="Mostrar senha" aria-pressed="false"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg></button></span></label>
       <p class="err" id="nMsg" role="alert"></p>
@@ -51,7 +51,7 @@
     <p class="sub">Tolerância de 5 minutos por marcação, até 10 no dia (CLT, art. 58). Banco de horas desde <span id="hIni">04/12/2026</span>.</p>
     <nav class="rhnav" id="rhnav">
       <button data-t="hoje" aria-current="page">Hoje</button><button data-t="pend">Pendências <span id="nPend"></span></button>
-      <button data-t="espelho">Espelho</button><button data-t="equipe">Equipe e jornada</button><button data-t="config">Local e feriados</button>
+      <button data-t="espelho">Espelho</button><button data-t="equipe">Colaboradores</button><button data-t="config">Local e feriados</button>
     </nav>
 
     <div id="t-hoje">
@@ -78,7 +78,7 @@
 
     <div id="t-equipe" hidden>
       <div class="bar"><button class="btn" id="qNovo" type="button">+ Colaborador</button><button class="btn ghost" id="qJor" type="button">Nova jornada</button></div>
-      <div class="card scroll" style="padding:0"><table><thead><tr><th>Nome</th><th>E-mail (login)</th><th>Cargo</th><th>Admissão</th><th>Saldo inicial</th><th>Acesso</th><th></th></tr></thead><tbody id="qTb"></tbody></table></div>
+      <div class="card scroll" style="padding:0"><table><thead><tr><th>Nome</th><th>E-mail (login)</th><th>Telefone</th><th>Cargo</th><th>Regime</th><th>Admissão</th><th>Saldo inicial</th><th>Acesso</th><th></th></tr></thead><tbody id="qTb"></tbody></table></div>
       <h2 style="margin-top:28px">Jornadas</h2>
       <div class="card"><div class="list" id="qJList"></div></div>
     </div>
@@ -139,12 +139,14 @@
   <div class="db">
     <label>Nome completo<input id="qNome" required maxlength="120"></label>
     <label>E-mail (vira o login)<input id="qEmail" type="email" required></label>
-    <div class="row"><label>Matrícula<input id="qMat" maxlength="20"></label><label>Cargo<input id="qCargo" maxlength="60"></label></div>
+    <label>Telefone (WhatsApp)<input id="qTel" type="tel" inputmode="tel" maxlength="20" placeholder="(61) 99999-9999"></label>
+    <div class="row"><label>Cargo<input id="qCargo" maxlength="60" placeholder="Ex.: Assistente"></label><label>Regime<select id="qReg"><option>CLT</option><option>Estágio</option><option>Jovem Aprendiz</option><option>PJ</option><option>Temporário</option></select></label></div>
+    <label>Matrícula<input id="qMat" maxlength="20"></label>
     <div class="row"><label>Admissão<input id="qAdm" type="date" required></label><label>Desligamento<input id="qDem" type="date"></label></div>
     <label>Saldo do banco em 03/12/2026 (ex.: -18:00 ou 4:30)<input id="qSaldo" placeholder="0:00"></label>
     <label><input type="checkbox" id="qRh">Acesso de RH (vê e aprova tudo)</label>
-    <label><input type="checkbox" id="qAtivo" checked>Ativo</label>
-    <p class="note" style="margin:0">Depois de salvar, convide a pessoa no Supabase (Authentication → Users → Invite user) com o mesmo e-mail.</p>
+    <label><input type="checkbox" id="qAtivo" checked>Ativo (desmarque quando a pessoa sair: o acesso é cortado e o histórico fica guardado)</label>
+    <p class="note" style="margin:0">Depois de salvar, a pessoa entra no app pelo botão "Primeiro acesso" com este e-mail.</p>
     <p class="msg err" id="qMsg"></p>
   </div>
   <div class="df"><button class="btn">Salvar</button></div>
@@ -167,9 +169,9 @@
 </dialog>
 
 <script src="vendor/supabase-2.49.4.js"></script>
-<script src="config.js?v=10"></script>
-<script src="calc.js?v=10"></script>
-<script src="api.js?v=10"></script>
-<script src="rh.js?v=10"></script>
+<script src="config.js?v=11"></script>
+<script src="calc.js?v=11"></script>
+<script src="api.js?v=11"></script>
+<script src="rh.js?v=11"></script>
 </body>
 </html>

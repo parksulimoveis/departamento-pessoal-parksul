@@ -23,14 +23,19 @@
   $('#sair').addEventListener('click', async () => { await sb.auth.signOut(); location.reload(); });
   // Esqueci minha senha: o link chega no e-mail cadastrado e volta para esta tela
   ['#lReset', '#lPrim'].forEach(id => $(id).addEventListener('click', async () => {
+    const prim = id === '#lPrim';
     const m = $('#lMsg'), email = $('#lEmail').value.trim(); m.classList.remove('ok');
     if (!email) { m.textContent = 'Digite seu e-mail acima.'; $('#lEmail').focus(); return; }
-    const { error } = await sb.auth.resetPasswordForEmail(email, { redirectTo: location.origin + location.pathname });
+    const volta = location.origin + location.pathname + (prim ? '?primeiro=1' : '');
+    const { error } = prim
+      ? await sb.auth.signInWithOtp({ email, options: { shouldCreateUser: true, emailRedirectTo: volta } })
+      : await sb.auth.resetPasswordForEmail(email, { redirectTo: volta });
+    if (error && /sem acesso|hook|not allowed|signups/i.test(error.message)) { m.textContent = 'Tá sem acesso? Fale com a gerência.'; return; }
     if (error && !/rate|seconds/i.test(error.message)) { m.textContent = erroMsg(error); return; }
     if (error) { m.textContent = 'Aguarde um minutinho e tente de novo.'; return; }
     m.classList.add('ok'); m.textContent = 'Pronto! Se o seu e-mail estiver cadastrado, o link para criar a senha chega em instantes. Não chegou? Fale com a gerência.';
   }));
-  let recuperando = /type=(recovery|invite)/.test(window.DP.HASH_INICIAL || '');
+  let recuperando = /type=(recovery|invite)/.test(window.DP.HASH_INICIAL || '') || new URLSearchParams(location.search).has('primeiro');
   sb.auth.onAuthStateChange(ev => { if (ev === 'PASSWORD_RECOVERY') { recuperando = true; $('#v-login').hidden = true; $('#v-senha').hidden = false; } });
   $('#fSenha').addEventListener('submit', async e => {
     e.preventDefault();
@@ -202,7 +207,7 @@
   /* ---------- equipe e jornada ---------- */
   let editando = null;
   function renderEquipe() {
-    $('#qTb').innerHTML = ctx.colaboradores.slice().sort((a, b) => (b.ativo - a.ativo) || a.nome.localeCompare(b.nome)).map(c => `<tr style="${c.ativo ? '' : 'opacity:.55'}"><td><b>${esc(c.nome)}</b></td><td>${esc(c.email)}${c.user_id ? '' : ' <span class="pill warn">sem login ainda</span>'}</td><td>${esc(c.cargo || '')}</td><td>${br(c.admissao)}</td><td>${fmtSaldo(c.saldo_inicial_min || 0)}</td><td>${c.rh ? '<span class="pill ok">RH</span>' : 'Colaborador'}${c.ativo ? '' : ' · inativo'}</td><td><button class="btn ghost sm" data-ed="${esc(c.id)}">Editar</button></td></tr>`).join('');
+    $('#qTb').innerHTML = ctx.colaboradores.slice().sort((a, b) => (b.ativo - a.ativo) || a.nome.localeCompare(b.nome)).map(c => `<tr style="${c.ativo ? '' : 'opacity:.55'}"><td><b>${esc(c.nome)}</b></td><td>${esc(c.email)}${c.user_id ? '' : ' <span class="pill warn">sem login ainda</span>'}</td><td>${esc(c.telefone || '')}</td><td>${esc(c.cargo || '')}</td><td>${esc(c.regime || 'CLT')}</td><td>${br(c.admissao)}</td><td>${fmtSaldo(c.saldo_inicial_min || 0)}</td><td>${c.rh ? '<span class="pill ok">RH</span>' : 'Colaborador'}${c.ativo ? '' : ' · inativo'}</td><td><button class="btn ghost sm" data-ed="${esc(c.id)}">Editar</button></td></tr>`).join('');
     const js = ctx.jornadas.slice().sort((a, b) => b.vigente_desde.localeCompare(a.vigente_desde));
     $('#qJList').innerHTML = js.map(j => `<div><span><b>${j.colaborador_id ? esc(col(j.colaborador_id)?.nome || '—') : 'Toda a equipe'}</b> · a partir de ${br(j.vigente_desde)}<br><small>${[1, 2, 3, 4, 5, 6, 0].filter(d => j.dias[d]).map(d => `${DOW[d]} ${esc(j.dias[d].ini)}–${esc(j.dias[d].fim)}`).join(' · ')} · almoço ${esc((Object.values(j.dias)[0] || {}).intervalo || 0)} min</small></span></div>`).join('');
   }
@@ -210,14 +215,14 @@
   $('#qNovo').addEventListener('click', () => abrirCol(null));
   function abrirCol(c) {
     editando = c; $('#colT').textContent = c ? c.nome : 'Novo colaborador'; $('#qMsg').textContent = '';
-    $('#qNome').value = c?.nome || ''; $('#qEmail').value = c?.email || ''; $('#qMat').value = c?.matricula || ''; $('#qCargo').value = c?.cargo || '';
+    $('#qNome').value = c?.nome || ''; $('#qEmail').value = c?.email || ''; $('#qMat').value = c?.matricula || ''; $('#qCargo').value = c?.cargo || ''; $('#qTel').value = c?.telefone || ''; $('#qReg').value = c?.regime || 'CLT';
     $('#qAdm').value = c?.admissao || ''; $('#qDem').value = c?.desligamento || ''; $('#qSaldo').value = c ? fmtSaldo(c.saldo_inicial_min || 0) : '0:00';
     $('#qRh').checked = !!c?.rh; $('#qAtivo').checked = c ? c.ativo : true; $('#dCol').showModal();
   }
   $('#fCol').addEventListener('submit', async e => {
     e.preventDefault();
     try {
-      const d = { nome: $('#qNome').value.trim(), email: $('#qEmail').value.trim().toLowerCase(), matricula: $('#qMat').value.trim() || null, cargo: $('#qCargo').value.trim() || null,
+      const d = { nome: $('#qNome').value.trim(), email: $('#qEmail').value.trim().toLowerCase(), matricula: $('#qMat').value.trim() || null, cargo: $('#qCargo').value.trim() || null, telefone: $('#qTel').value.trim() || null, regime: $('#qReg').value,
         admissao: $('#qAdm').value, desligamento: $('#qDem').value || null, saldo_inicial_min: parseSaldo($('#qSaldo').value), rh: $('#qRh').checked, ativo: $('#qAtivo').checked };
       if (d.desligamento) d.ativo = false;
       const r = editando ? await sb.from('colaboradores').update(d).eq('id', editando.id) : await sb.from('colaboradores').insert(d);

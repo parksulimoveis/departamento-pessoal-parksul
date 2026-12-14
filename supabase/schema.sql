@@ -353,3 +353,22 @@ insert into public.feriados (data, nome) values
   ('2027-11-20','Dia Nacional de Zumbi e da Consciência Negra'),
   ('2027-12-25','Natal')
 on conflict do nothing;
+
+-- Telefone e regime de trabalho (14/12/2026)
+alter table public.colaboradores add column if not exists telefone text;
+alter table public.colaboradores add column if not exists regime text not null default 'CLT';
+-- Primeiro acesso: só quem a gestão cadastrou consegue criar conta
+create or replace function public.hook_antes_de_criar_usuario(event jsonb)
+returns jsonb language plpgsql security definer set search_path = public as $$
+begin
+  if exists (select 1 from public.colaboradores
+             where lower(email) = lower(event->'user'->>'email') and ativo) then
+    return '{}'::jsonb;
+  end if;
+  return jsonb_build_object('error', jsonb_build_object('http_code', 403,
+         'message', 'Tá sem acesso? Fale com a gerência.'));
+end $$;
+revoke execute on function public.hook_antes_de_criar_usuario(jsonb) from public, anon, authenticated;
+grant execute on function public.hook_antes_de_criar_usuario(jsonb) to supabase_auth_admin;
+grant usage on schema public to supabase_auth_admin;
+grant select on public.colaboradores to supabase_auth_admin;

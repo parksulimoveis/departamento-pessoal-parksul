@@ -29,9 +29,14 @@
     else { try { localStorage.setItem('dp-salvou','1'); if (window.PasswordCredential) navigator.credentials.store(new PasswordCredential({ id: $('#lEmail').value.trim(), password: $('#lSenha').value })); } catch (err) {} }
   });
   ['#lReset', '#lPrim'].forEach(id => $(id).addEventListener('click', async () => {
+    const prim = id === '#lPrim';
     const m = $('#lMsg'), email = $('#lEmail').value.trim(); m.classList.remove('ok');
     if (!email) { m.textContent = 'Digite seu e-mail acima.'; $('#lEmail').focus(); return; }
-    const { error } = await sb.auth.resetPasswordForEmail(email, { redirectTo: location.origin + location.pathname });
+    const volta = location.origin + location.pathname + (prim ? '?primeiro=1' : '');
+    const { error } = prim
+      ? await sb.auth.signInWithOtp({ email, options: { shouldCreateUser: true, emailRedirectTo: volta } })
+      : await sb.auth.resetPasswordForEmail(email, { redirectTo: volta });
+    if (error && /sem acesso|hook|not allowed|signups/i.test(error.message)) { m.textContent = 'Tá sem acesso? Fale com a gerência.'; return; }
     if (error && !/rate|seconds/i.test(error.message)) { m.textContent = erroMsg(error); return; }
     if (error) { m.textContent = 'Aguarde um minutinho e tente de novo.'; return; }
     m.classList.add('ok'); m.textContent = 'Pronto! Se o seu e-mail estiver cadastrado, o link para criar a senha chega em instantes. Não chegou? Fale com a gerência.';
@@ -40,11 +45,11 @@
     e.preventDefault();
     const { error } = await sb.auth.updateUser({ password: $('#nSenha').value });
     if (error) { $('#nMsg').textContent = erroMsg(error); return; }
-    history.replaceState(null, '', location.pathname); iniciar();
+    recuperando = false; history.replaceState(null, '', location.pathname); iniciar();
   });
   $('#sair').addEventListener('click', async () => { await sb.auth.signOut(); ctx = eu = null; mostrar('login'); });
 
-  let recuperando = /type=(recovery|invite)/.test(window.DP.HASH_INICIAL);
+  let recuperando = /type=(recovery|invite)/.test(window.DP.HASH_INICIAL) || new URLSearchParams(location.search).has('primeiro');
   sb.auth.onAuthStateChange((ev, session) => {
     if (ev === 'PASSWORD_RECOVERY') { recuperando = true; mostrar('senha'); return; }
     if (ev === 'SIGNED_IN' && !recuperando && !eu) iniciar();
