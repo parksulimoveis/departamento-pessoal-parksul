@@ -5,7 +5,7 @@
  * Propriedades do script (Configurações do projeto > Propriedades do script):
  *   (o endereço e a chave pública do Supabase já estão no código)
  *   SUPABASE_SERVICE_KEY  chave service_role (secreta: só aqui, nunca no site)
- *   PASTA_ID              (automático) id da pasta "Departamento Pessoal"; rode criarPastas() uma vez
+ *   PASTA_ID              (automático) id da pasta "Sistema DP Park Sul · Departamento Pessoal"; rode criarPastas() uma vez
  *   PLANILHA_ID           (opcional) planilha onde o sistema principal lê o ponto
  *
  * Implantar > Nova implantação > App da Web: executar como "Eu", acesso "Qualquer pessoa".
@@ -93,8 +93,8 @@ function ver_(req, quem) {
 }
 
 /**
- * Departamento Pessoal / <categoria> / <ano> / <nome do colaborador>
- * Ex.: Departamento Pessoal / Folha de pagamento / 2027 / Maria Eduarda Martins Cavalcante / Holerite · Janeiro de 2027 · Maria Eduarda Martins Cavalcante.pdf
+ * Sistema DP Park Sul · Departamento Pessoal / <categoria> / <ano> / <nome do colaborador>
+ * Ex.: Sistema DP Park Sul · Departamento Pessoal / Folha de pagamento / 2027 / Maria Eduarda Martins Cavalcante / Holerite · Janeiro de 2027 · Maria Eduarda Martins Cavalcante.pdf
  */
 function pasta_(cid, nome, cat, ano) {
   const raiz = DriveApp.getFolderById(props_().PASTA_ID);
@@ -108,12 +108,16 @@ function categoria_(c) { c = String(c); if (CATEGORIAS.indexOf(c) < 0) throw err
 function ano_(a) { const n = +(a || Utilities.formatDate(new Date(), 'America/Sao_Paulo', 'yyyy')); if (!(n >= 2020 && n <= 2100)) throw erro_('Ano inválido.'); return n; }
 function limpar_(t) { return String(t).replace(/[\\/:*?"<>|]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 90); }
 
-/** Cria a pasta "Departamento Pessoal" com as pastas de cada assunto. Rode uma vez no editor. */
+/** Cria a pasta "Sistema DP Park Sul · Departamento Pessoal" com as pastas de cada assunto. Rode uma vez no editor. */
 function criarPastas() {
   const props = PropertiesService.getScriptProperties();
   let raiz = null;
   try { raiz = props.getProperty('PASTA_ID') ? DriveApp.getFolderById(props.getProperty('PASTA_ID')) : null; } catch (x) { raiz = null; }
-  if (!raiz) { raiz = DriveApp.createFolder('Departamento Pessoal'); props.setProperty('PASTA_ID', raiz.getId()); }
+  if (!raiz) {
+    raiz = DriveApp.createFolder('Sistema DP Park Sul · Departamento Pessoal');
+    raiz.setDescription('Pasta do sistema do Departamento Pessoal (app do ponto). Os arquivos entram aqui sozinhos pelo app. Não renomeie as pastas de dentro.');
+    props.setProperty('PASTA_ID', raiz.getId());
+  }
   const ano = Utilities.formatDate(new Date(), 'America/Sao_Paulo', 'yyyy');
   CATEGORIAS.forEach(c => filha_(filha_(raiz, c), ano));
   Logger.log('Pronto: ' + raiz.getUrl());
