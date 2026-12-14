@@ -14,6 +14,7 @@
     telas.forEach(t => { $('#v-' + t).hidden = t !== v; });
     const logado = !['login', 'senha'].includes(v);
     $('#tabs').hidden = !logado; $('#sair').hidden = !logado;
+    if (!logado && window.DPMenu) window.DPMenu.esconder();
     document.querySelectorAll('#tabs button').forEach(b => b.setAttribute('aria-current', b.dataset.v === v ? 'page' : 'false'));
     scrollTo(0, 0);
     if (ctx) render();
@@ -66,6 +67,7 @@
       if (!id) { $('#status').textContent = ''; await sb.auth.signOut(); mostrar('login'); $('#lMsg').textContent = 'Seu e-mail ainda não foi cadastrado. Fale com a gerência.'; return; }
       await recarregar(id);
       mostrar(view === 'login' || view === 'senha' ? 'ponto' : view);
+      if (window.DPMenu && eu) window.DPMenu.usuario(eu.nome, eu.email, eu.cargo || 'Colaborador');
       sb.channel('meu-ponto').on('postgres_changes', { event: '*', schema: 'public', table: 'ajustes' }, () => recarregar())
         .on('postgres_changes', { event: '*', schema: 'public', table: 'abonos' }, () => recarregar()).subscribe();
     } catch (e) { $('#status').textContent = 'Não foi possível carregar: ' + erroMsg(e); }

@@ -54,6 +54,7 @@
       if (!rh) { $('#v-login').hidden = false; $('#lMsg').textContent = 'Este acesso é só da gestão. Para o seu ponto, use o app do colaborador.'; await sb.auth.signOut(); return; }
       $('#v-login').hidden = true; $('#v-rh').hidden = false; $('#sair').hidden = false;
       await recarregar();
+      try { const { data: s } = await sb.auth.getSession(); const me = (ctx.todos || ctx.colaboradores).find(c => c.user_id === s.session.user.id); if (window.DPMenu) window.DPMenu.usuario(me ? me.nome : s.session.user.email, s.session.user.email, 'Gestão'); } catch (e) {}
       ['marcacoes', 'ajustes', 'abonos', 'autorizacoes_folga'].reduce((ch, t) => ch.on('postgres_changes', { event: '*', schema: 'public', table: t }, agendar), sb.channel('rh')).subscribe();
       setInterval(() => recarregar().catch(() => {}), 120000);
     } catch (e) { $('#status').textContent = 'Não foi possível carregar: ' + erroMsg(e); }
