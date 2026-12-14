@@ -3,7 +3,8 @@
   'use strict';
   const { sb, esc, $, br, DOW, ORD, ORDL, erroMsg, ok, carregar, enviarArquivo, abrirArquivo, tema, comprovanteHTML } = window.DP;
   const P = window.PontoCalc;
-  let ctx = null, aba = 'hoje';
+  const D = window.DPDocs;
+  let ctx = null, aba = 'inicio';
   const ativos = () => ctx.colaboradores.filter(c => c.ativo).sort((a, b) => a.nome.localeCompare(b.nome));
   const col = id => (ctx.todos || ctx.colaboradores).find(c => c.id === id);
   const primeiro = c => c ? c.nome.split(' ')[0] : '—';
@@ -52,9 +53,9 @@
       await sb.rpc('vincular_conta');
       const rh = ok(await sb.rpc('sou_rh'));
       if (!rh) { $('#v-login').hidden = false; $('#lMsg').textContent = 'Este acesso é só da gestão. Para o seu ponto, use o app do colaborador.'; await sb.auth.signOut(); return; }
-      $('#v-login').hidden = true; $('#v-rh').hidden = false; $('#sair').hidden = false;
+      $('#v-login').hidden = true; $('#v-rh').hidden = false; $('#sair').hidden = false; $('#modo').hidden = false;
       await recarregar();
-      try { const { data: s } = await sb.auth.getSession(); const me = (ctx.todos || ctx.colaboradores).find(c => c.user_id === s.session.user.id); if (window.DPMenu) window.DPMenu.usuario(me ? me.nome : s.session.user.email, s.session.user.email, 'Gestão'); } catch (e) {}
+      try { const { data: s } = await sb.auth.getSession(); const me = (ctx.todos || ctx.colaboradores).find(c => c.user_id === s.session.user.id); window.__dpEu = me ? me.nome : ''; render(); if (window.DPMenu) window.DPMenu.usuario(me ? me.nome : s.session.user.email, s.session.user.email, 'Gestão'); } catch (e) {}
       ['marcacoes', 'ajustes', 'abonos', 'autorizacoes_folga'].reduce((ch, t) => ch.on('postgres_changes', { event: '*', schema: 'public', table: t }, agendar), sb.channel('rh')).subscribe();
       setInterval(() => recarregar().catch(() => {}), 120000);
     } catch (e) { $('#status').textContent = 'Não foi possível carregar: ' + erroMsg(e); }
@@ -74,11 +75,15 @@
   function render() {
     if (!ctx) return;
     document.querySelectorAll('#rhnav button').forEach(b => b.setAttribute('aria-current', b.dataset.t === aba ? 'page' : 'false'));
-    ['hoje', 'pend', 'espelho', 'docs', 'ferias', 'equipe', 'config'].forEach(t => { $('#t-' + t).hidden = t !== aba; });
+    ['inicio', 'hoje', 'pend', 'espelho', 'docs', 'ferias', 'equipe', 'config'].forEach(t => { $('#t-' + t).hidden = t !== aba; });
+    $('#rhCab').hidden = aba === 'inicio'; $('#rhnav').hidden = aba === 'inicio';
+    const TIT = { hoje: 'Ponto de hoje', pend: 'Pendências', espelho: 'Espelho de ponto', docs: 'Holerites e folhas', ferias: 'Férias e exames', equipe: 'Colaboradores', config: 'Local e feriados' };
+    $('#rhT').textContent = TIT[aba] || ''; $('#rhSub').hidden = !['hoje', 'espelho'].includes(aba);
     $('#hData').textContent = new Date().toLocaleDateString('pt-BR', { timeZone: 'America/Sao_Paulo', weekday: 'long', day: 'numeric', month: 'long' });
     $('#hIni').textContent = br(ctx.config.inicio_banco);
     const pend = P.pendencias(ctx, ctx.colaboradores);
     $('#nPend').textContent = pend.length ? `(${pend.length})` : '';
+    if (aba === 'inicio') renderInicio(pend);
     if (aba === 'hoje') renderHoje();
     if (aba === 'pend') renderPend(pend);
     if (aba === 'espelho') renderEspelho();
@@ -86,6 +91,49 @@
     if (aba === 'docs') renderDocs();
     if (aba === 'ferias') renderFerias();
     if (aba === 'config') renderConfig();
+  }
+
+  /* ---------- início (igual ao protótipo) ---------- */
+  document.addEventListener('click', e => { const b = e.target.closest('[data-ir]'); if (!b) return; aba = b.dataset.ir; render(); scrollTo(0, 0); });
+  const IC = {
+    ponto: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>',
+    pend: '<svg viewBox="0 0 24 24"><path d="M18 8a6 6 0 1 0-12 0c0 7-3 9-3 9h18s-3-2-3-9M13.7 21a2 2 0 0 1-3.4 0"/></svg>',
+    esp: '<svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="17" rx="2"/><path d="M3 9h18M8 2v4M16 2v4M7 13h4M7 17h8"/></svg>',
+    equipe: '<svg viewBox="0 0 24 24"><path d="M16 19v-1a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v1M9 10a3 3 0 1 0 0-6 3 3 0 0 0 0 6M22 19v-1a4 4 0 0 0-3-3.8M16 4.2a3 3 0 0 1 0 5.6"/></svg>',
+    ferias: '<svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>',
+    docs: '<svg viewBox="0 0 24 24"><rect x="2" y="6" width="20" height="12" rx="2"/><circle cx="12" cy="12" r="2.5"/><path d="M6 12h.01M18 12h.01"/></svg>',
+    config: '<svg viewBox="0 0 24 24"><path d="M12 21s-7-6.2-7-11a7 7 0 0 1 14 0c0 4.8-7 11-7 11z"/><circle cx="12" cy="10" r="2.5"/></svg>'
+  };
+  function renderInicio(pendL) {
+    const hoje = P.hojeSP(); const at = ativos();
+    const h = +new Date().toLocaleString('en-US', { timeZone: 'America/Sao_Paulo', hour: 'numeric', hour12: false });
+    let nome = ''; try { nome = window.__dpEu || ''; } catch (e) {}
+    const pn = nome && !/^gest/i.test(nome) ? nome.split(' ')[0] : '';
+    $('#iOla').textContent = (h < 12 ? 'Bom dia' : h < 18 ? 'Boa tarde' : 'Boa noite') + (pn ? ', ' + pn.charAt(0) + pn.slice(1).toLowerCase() : '') + '.';
+    $('#iAv').textContent = (pn || 'DP').slice(0, pn ? 1 : 2).toUpperCase();
+    $('#iData').textContent = new Date().toLocaleDateString('pt-BR', { timeZone: 'America/Sao_Paulo', weekday: 'long', day: 'numeric', month: 'long' });
+    // números do dia
+    let marcaram = 0, vence = 0; const exN = [];
+    at.forEach(c => {
+      const d = P.calcDia(ctx, c, hoje, hoje); if (d.m.filter(Boolean).length) marcaram++;
+      const pf = D.periodoFerias(c, ctx.ferias || [], hoje); if (pf && pf.completou && pf.faltam && pf.diasAteLimite <= 90) vence++;
+      const ex = D.proximoExame(ctx.exames || [], c.id, hoje); if (ex && ex.dias <= 30) exN.push(c.nome.split(' ')[0].toUpperCase());
+    });
+    const pend = pendL.length;
+    const al = [];
+    if (exN.length) al.push(['ferias', `<b>${exN.length}</b>&nbsp;exame(s) periódico(s) para pedir no Agios: ${esc(exN.join(', '))}`]);
+    if (pend) al.push(['pend', `<b>${pend}</b>&nbsp;pendência(s) para você avaliar`]);
+    if (vence) al.push(['ferias', `<b>${vence}</b>&nbsp;férias vencendo em até 90 dias`]);
+    $('#iAlert').innerHTML = al.map(([t, x]) => `<button type="button" class="hrow" data-ir="${t}"><i></i><span>${x}</span><em>›</em></button>`).join('');
+    // férias nos próximos 30 dias
+    const lim = P.addDia(hoje, 30);
+    const fer = (ctx.ferias || []).filter(f => f.tipo !== 'venda' && f.inicio <= lim && P.addDia(f.inicio, f.dias - 1) >= hoje).sort((a, b) => a.inicio.localeCompare(b.inicio));
+    $('#iFer').innerHTML = fer.length ? fer.map(f => `<div class="hw-row"><b>${f.dias}d</b><span>${esc((col(f.colaborador_id) || {}).nome || '—')} · ${br(f.inicio)} a ${br(P.addDia(f.inicio, f.dias - 1))}</span></div>`).join('') : '<div class="hw-row">Ninguém de férias nos próximos 30 dias.</div>';
+    $('#iHoje').innerHTML = [[marcaram, 'Marcaram hoje', `ponto · de ${at.length} colaboradores`, 'hoje'], [pend, 'Pendências', 'para avaliar · ajustes, atestados e folgas', 'pend'], [vence, 'Vencendo', 'férias · em até 90 dias', 'ferias'], [exN.length, 'A pedir', 'exames · no Agios (SESI)', 'ferias']]
+      .map(([n, t, s, a]) => `<button type="button" class="hw-c" data-ir="${a}"><span class="n">${n}</span><span><b>${t}</b><small>${s}</small></span></button>`).join('');
+    const tiles = [['hoje', IC.ponto, 'Ponto · banco de horas', 'Ponto de hoje', ''], ['pend', IC.pend, 'Ajustes · atestados · folgas', 'Pendências', pend ? pend + ' para ver' : ''], ['espelho', IC.esp, 'Mês a mês', 'Espelho de ponto', ''],
+      ['equipe', IC.equipe, 'Pessoas', 'Colaboradores', at.length + ' ativos'], ['ferias', IC.ferias, 'Calendário · exames', 'Férias e exames', ''], ['docs', IC.docs, 'Holerites · folhas assinadas', 'Holerites e folhas', ''], ['config', IC.config, 'Local do ponto · feriados', 'Local e feriados', '']];
+    $('#iTiles').innerHTML = tiles.map(([a, ic, k, t, bd]) => `<button type="button" class="tile" data-ir="${a}">${bd ? `<span class="bd">${esc(bd)}</span>` : ''}<span class="tic">${ic}</span><small>${k}</small><b>${t}</b><span class="chev">›</span></button>`).join('');
   }
 
   /* ---------- hoje ---------- */
@@ -210,7 +258,6 @@
 
 
   /* ---------- holerites e folhas assinadas ---------- */
-  const D = window.DPDocs;
   const opcoesCol = () => ativos().map(c => `<option value="${esc(c.id)}">${esc(c.nome)}</option>`).join('');
   $('#dMes').innerHTML = '<option value="">—</option>' + D.MESES.map((m, i) => `<option value="${i + 1}">${m}</option>`).join('');
   { const [a, m] = D.mesAnterior(P.hojeSP()).split('-'); $('#dAno').value = a; $('#dMes').value = String(+m); $('#dAnoF').value = P.hojeSP().slice(0, 4); $('#fMesF').value = D.mesAnterior(P.hojeSP()); }

@@ -3,12 +3,12 @@
   'use strict';
   const { sb, esc, $, br, DOW, ORD, ORDL, erroMsg, ok, carregar, enviarArquivo, abrirArquivo, tema, comprovanteHTML } = window.DP;
   const P = window.PontoCalc;
-  let ctx = null, eu = null, marcando = false, geo = null, view = 'ponto';
+  let ctx = null, eu = null, meuId = null, previa = false, marcando = false, geo = null, view = 'ponto', olho = false;
 
   tema();
 
   /* ---------- navegação ---------- */
-  const telas = ['login', 'senha', 'ponto', 'espelho', 'atestados', 'docs', 'comprovantes'];
+  const telas = ['login', 'senha', 'ponto', 'espelho', 'atestados', 'docs', 'ferias', 'comprovantes'];
   function mostrar(v) {
     view = v;
     telas.forEach(t => { $('#v-' + t).hidden = t !== v; });
@@ -16,10 +16,24 @@
     $('#tabs').hidden = !logado; $('#sair').hidden = !logado;
     if (!logado && window.DPMenu) window.DPMenu.esconder();
     document.querySelectorAll('#tabs button').forEach(b => b.setAttribute('aria-current', b.dataset.v === v ? 'page' : 'false'));
+    document.body.classList.toggle('logado', logado);
     scrollTo(0, 0);
     if (ctx) render();
   }
-  document.querySelectorAll('#tabs button').forEach(b => b.addEventListener('click', () => mostrar(b.dataset.v)));
+  function irPara(v) {
+    if (v === 'bater') { mostrar('ponto'); setTimeout(() => { $('#pCard').scrollIntoView({ behavior: 'smooth', block: 'center' }); const b = $('#pBater'); if (!b.disabled && !b.hidden) b.focus(); }, 60); return; }
+    if (v === 'folha') { $('#eMes').value = P.addDia(P.hojeSP().slice(0, 7) + '-01', -1).slice(0, 7); mostrar('espelho'); return; }
+    if (v === 'ajuste') { if (previa) return; abrirAjuste(P.hojeSP()); return; }
+    if (v === 'espelho' && view !== 'espelho') $('#eMes').value = P.hojeSP().slice(0, 7);
+    mostrar(v);
+  }
+  document.querySelectorAll('#tabs button').forEach(b => b.addEventListener('click', () => irPara(b.dataset.v)));
+  document.addEventListener('click', e => { const b = e.target.closest('[data-ir]'); if (b) irPara(b.dataset.ir); });
+  $('#pAlert').addEventListener('click', () => irPara('espelho'));
+  $('#pFolhaAl').addEventListener('click', () => irPara('folha'));
+  $('#pOlho').addEventListener('click', () => { olho = !olho; $('#pOlho').setAttribute('aria-pressed', olho); render(); });
+  $('#pDet').addEventListener('click', () => { const m = $('#pMarks'); m.hidden = !m.hidden; $('#pDet').setAttribute('aria-expanded', !m.hidden); $('#pDet').textContent = m.hidden ? 'Detalhes ▾' : 'Fechar ▴'; });
+  $('#pvSel').addEventListener('change', () => { eu = ctx.colaboradores.find(c => c.id === $('#pvSel').value) || eu; previa = eu.id !== meuId; document.body.classList.toggle('previa', previa); render(); });
   document.querySelectorAll('[data-close]').forEach(b => b.addEventListener('click', () => b.closest('dialog').close()));
 
   /* ---------- login ---------- */
@@ -65,7 +79,17 @@
     try {
       const id = ok(await sb.rpc('vincular_conta'));
       if (!id) { $('#status').textContent = ''; await sb.auth.signOut(); mostrar('login'); $('#lMsg').textContent = 'Seu e-mail ainda não foi cadastrado. Fale com a gerência.'; return; }
-      await recarregar(id);
+      meuId = id; await recarregar(id);
+      if (eu && eu.rh) {
+        $('#modo').hidden = false;
+        const lista = ctx.colaboradores.filter(c => c.ativo && c.bate_ponto !== false).sort((a, b) => a.nome.localeCompare(b.nome));
+        if (lista.length) {
+          $('#pvBox').hidden = false;
+          $('#pvSel').innerHTML = lista.map(c => `<option value="${esc(c.id)}">Ver como: ${esc(c.nome.toUpperCase())}</option>`).join('');
+          if (eu.bate_ponto === false) { eu = lista[0]; previa = true; document.body.classList.add('previa'); }
+          $('#pvSel').value = eu.id;
+        }
+      }
       mostrar(view === 'login' || view === 'senha' ? 'ponto' : view);
       if (window.DPMenu && eu) window.DPMenu.usuario(eu.nome, eu.email, eu.cargo || 'Colaborador');
       sb.channel('meu-ponto').on('postgres_changes', { event: '*', schema: 'public', table: 'ajustes' }, () => recarregar())
@@ -76,7 +100,7 @@
     const hoje = P.hojeSP();
     const desde = P.addDia(hoje, -400) < '2026-12-01' ? '2026-12-01' : P.addDia(hoje, -400);
     ctx = await carregar(desde);
-    eu = ctx.colaboradores.find(c => c.id === (id || (eu && eu.id))) || ctx.colaboradores[0];
+    eu = ctx.colaboradores.find(c => c.id === ((eu && eu.id) || id)) || ctx.colaboradores[0];
     $('#status').textContent = '';
     render();
   }
@@ -88,7 +112,7 @@
     if (view === 'espelho') renderEspelho();
     if (view === 'atestados') renderAtestados();
     if (view === 'comprovantes') renderComprovantes();
-    if (view === 'docs') renderDocs();
+    if (view === 'docs' || view === 'ferias') renderDocs();
   }
 
   /* ---------- bater ponto ---------- */
@@ -124,6 +148,32 @@
     P.diasDoMes(hoje.slice(0, 7)).filter(ds => ds <= hoje).forEach(ds => { const s = P.calcDia(ctx, eu, ds, hoje).saldo; mt += s; if (s > 0) cr += s; else db += s; });
     $('#bMes').innerHTML = `<div><small>Este mês</small><b class="${mt > 0 ? 'pos' : mt < 0 ? 'neg' : ''}">${P.sinal(mt)}</b></div><div><small>A mais</small><b class="pos">${P.sinal(cr)}</b></div><div><small>A menos</small><b class="neg">${P.sinal(db)}</b></div>`;
     $('#bJor').textContent = d.J ? 'Sua jornada hoje: ' + d.J.texto + '.' : '';
+    renderInicioExtras(hoje, d, primeiro);
+  }
+  function renderInicioExtras(hoje, d, primeiro) {
+    const D = window.DPDocs;
+    const ini = eu.nome.split(' ').filter(Boolean); $('#pAv').textContent = ((ini[0] || '')[0] || '') + ((ini[1] || '')[0] || '');
+    const regs = d.slots.filter(s => s.hora); $('#pUlt').textContent = regs.length ? regs[regs.length - 1].hora : '--:--';
+    $('#pHoras').textContent = olho ? (d.worked > 0 ? P.fmt(d.worked) : '0h00') : '••••';
+    $('#pOlho').innerHTML = olho ? '<svg viewBox="0 0 24 24"><path d="M17.9 17.9A10 10 0 0 1 12 20C5 20 1 12 1 12a18 18 0 0 1 5.1-5.9M9.9 4.2A9 9 0 0 1 12 4c7 0 11 8 11 8a18 18 0 0 1-2.2 3.2M1 1l22 22"/></svg>' : '<svg viewBox="0 0 24 24"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>';
+    // pontos em aberto no mês
+    const desde = [hoje.slice(0, 7) + '-01', ctx.config.inicio_banco || '', eu.admissao || ''].sort().pop();
+    let aberto = 0;
+    P.diasDoMes(hoje.slice(0, 7)).filter(ds => ds >= desde && ds < hoje).forEach(ds => { const x = P.calcDia(ctx, eu, ds, hoje); if (x.J && x.tipo !== 'abono' && x.m.filter(Boolean).length < 4) aberto++; });
+    $('#pAlert').hidden = !aberto; $('#pAlertT').innerHTML = `${String(aberto).padStart(2, '0')} ponto(s) encontrado(s),<br><b>clique para ajustar.</b>`;
+    const nb = $('#nAberto'); nb.hidden = !aberto; nb.textContent = aberto;
+    // folha do mês passado
+    const ant = P.addDia(hoje.slice(0, 7) + '-01', -1).slice(0, 7);
+    const assinada = (ctx.folhasAss || []).some(x => x.colaborador_id === eu.id && x.ym === ant);
+    const podeFolha = !assinada && ant >= '2026-12' && ant >= (eu.admissao || '').slice(0, 7);
+    $('#pFolhaAl').hidden = !podeFolha; $('#pFolhaT').textContent = podeFolha ? 'Folha de ' + D.nomeMes(ant) + '. Confira e assine com o dedo.' : '';
+    // exame
+    const ex = D.proximoExame(ctx.exames || [], eu.id, hoje);
+    $('#pExame').hidden = !(ex && ex.dias <= 30);
+    if (ex && ex.dias <= 30) $('#pExame').innerHTML = `<div><small>EXAME PERIÓDICO</small><b>${ex.dias < 0 ? 'Seu exame venceu em ' + br(ex.vence) : 'Seu exame vence em ' + br(ex.vence)}</b><span>A gestão vai marcar no SESI e te avisa o dia.</span></div>`;
+    // férias agendadas
+    const fs = (ctx.ferias || []).filter(f => f.colaborador_id === eu.id && f.tipo !== 'venda' && P.addDia(f.inicio, f.dias - 1) >= hoje).sort((a, b) => a.inicio.localeCompare(b.inicio));
+    $('#pFer').innerHTML = fs.length ? fs.map(f => `<div class="ferag"><b>${br(f.inicio)} a ${br(P.addDia(f.inicio, f.dias - 1))}</b><small>${f.dias} dias · ${esc(f.status)}</small></div>`).join('') : '<p class="ferno">Nenhuma férias agendada.</p>';
   }
 
   function pegarLocal() {
@@ -149,6 +199,7 @@
 
   $('#pBater').addEventListener('click', async () => {
     if (marcando) return;
+    if (previa) { $('#pMsg').textContent = 'Isto é só uma pré-visualização. O ponto é batido pela própria pessoa.'; return; }
     marcando = true; $('#pMsg').textContent = '';
     const b = $('#pBater'); b.disabled = true; b.textContent = 'Conferindo sua localização…';
     geo = await pegarLocal(); const loc = previaLocal(geo);
