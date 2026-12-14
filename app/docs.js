@@ -39,8 +39,10 @@
   let logoCache = null;
   async function logoDataUrl() {
     if (logoCache) return logoCache;
-    const b = await fetch('logo-branco.png').then(r => r.blob());
-    logoCache = await new Promise(res => { const fr = new FileReader(); fr.onload = () => res(fr.result); fr.readAsDataURL(b); });
+    try {
+      const b = await fetch('logo-branco.png').then(r => r.blob());
+      logoCache = await new Promise(res => { const fr = new FileReader(); fr.onload = () => res(fr.result); fr.readAsDataURL(b); });
+    } catch (e) { return ''; }
     return logoCache;
   }
 
@@ -49,47 +51,72 @@
     let trab = 0, saldo = 0, faltas = 0;
     const dias = P.diasDoMes(ym).map(ds => { const d = P.calcDia(ctx, colab, ds, hoje); trab += Math.max(0, d.worked || 0); saldo += d.saldo || 0; if (d.tipo === 'falta') faltas++; return { ds, d }; });
     const fim = P.diasDoMes(ym).slice(-1)[0];
-    return { dias, trab, saldo, faltas, banco: P.bancoAte(ctx, colab, fim, hoje) };
+    const anterior = P.bancoAte(ctx, colab, P.addDia(ym + '-01', -1), hoje);
+    return { dias, trab, saldo, faltas, anterior, banco: P.bancoAte(ctx, colab, fim, hoje), fechado: fim < hoje };
   }
 
-  /** Página da folha de ponto no visual da Park Sul, pronta para virar PDF. */
-  async function folhaHTML(P, ctx, colab, ym, hoje, assinatura, quando, aparelho) {
+  const mesSeguinte = ym => { const [a, m] = ym.split('-').map(Number); return m === 12 ? `${a + 1}-01` : `${a}-${String(m + 1).padStart(2, '0')}`; };
+
+  /** Texto do fechamento: "você fechou com saldo positivo de 2h10". */
+  function fraseSaldo(P, r, ym) {
+    const quando = r.fechado ? `Em ${nomeMes(ym).toLowerCase()} você fechou com` : `Até agora, em ${nomeMes(ym).toLowerCase()}, você está com`;
+    const mes = r.saldo > 0 ? `saldo positivo de ${P.fmt(r.saldo)}` : r.saldo < 0 ? `saldo negativo de ${P.fmt(r.saldo)}` : 'saldo zerado';
+    const ac = r.banco > 0 ? `positivo de ${P.fmt(r.banco)}` : r.banco < 0 ? `negativo de ${P.fmt(r.banco)}` : 'zerado';
+    return r.fechado ? `${quando} ${mes}. O acumulado que passa para ${nomeMes(mesSeguinte(ym)).toLowerCase()} é ${ac}.` : `${quando} ${mes}. O banco acumulado até hoje é ${ac}.`;
+  }
+
+  /** Partes da folha de ponto (estilo e corpo), para a prévia na tela e para o PDF. */
+  async function folhaPartes(P, ctx, colab, ym, hoje, assinatura, quando, aparelho) {
     const r = resumoMes(P, ctx, colab, ym, hoje); const logo = await logoDataUrl();
-    const linhas = r.dias.map(({ ds, d }) => `<tr${['folga', 'extra'].includes(d.tipo) ? ' style="background:#F4F1EA;color:#6B7A99"' : ''}><td><b>${DOW[P.dow(ds)]} ${ds.slice(8)}</b></td>${d.slots.map(s => `<td>${esc(s.hora) || ''}</td>`).join('')}<td>${d.worked > 0 ? P.fmt(d.worked) : ''}</td><td style="color:${d.saldo > 0 ? '#1F7A4D' : d.saldo < 0 ? '#B4441C' : '#0B1628'}">${d.saldo ? P.sinal(d.saldo) : ''}</td><td>${esc(d.txt || '')}</td></tr>`).join('');
-    const th = 'style="text-align:left;font-size:9px;letter-spacing:1px;text-transform:uppercase;color:#6B7A99;border-bottom:1.5px solid #C1652F;padding:6px 5px"';
-    return `<!DOCTYPE html><html><head><meta charset="utf-8"><style>
-      body{font-family:Arial,Helvetica,sans-serif;color:#0B1628;margin:0;font-size:10.5px}
-      td{padding:4px 5px;border-bottom:1px solid #E4DCCD}
-      .k{display:inline-block;margin-right:22px}.k small{display:block;font-size:8.5px;letter-spacing:1px;text-transform:uppercase;color:#6B7A99}.k b{font-size:14px}
-    </style></head><body>
+    const cor = v => v > 0 ? '#1F7A4D' : v < 0 ? '#B4441C' : '#0B1628';
+    const linhas = r.dias.map(({ ds, d }) => `<tr${['folga', 'extra'].includes(d.tipo) ? ' style="background:#F4F1EA;color:#6B7A99"' : ''}><td><b>${DOW[P.dow(ds)]} ${ds.slice(8)}</b></td>${d.slots.map(s => `<td>${esc(s.hora) || ''}</td>`).join('')}<td>${d.worked > 0 ? P.fmt(d.worked) : ''}</td><td style="color:${cor(d.saldo)}">${d.saldo ? P.sinal(d.saldo) : ''}</td><td>${esc(d.txt || '')}</td></tr>`).join('');
+    const th = 'style="text-align:left;font-size:9.5px;font-weight:bold;color:#6B7A99;border-bottom:1.5px solid #C1652F;padding:6px 5px"';
+    const css = `.fp{font-family:Arial,Helvetica,sans-serif;color:#0B1628;font-size:10.5px;background:#fff}
+      .fp td{padding:4px 5px;border-bottom:1px solid #E4DCCD}
+      .fp .k{display:inline-block;margin-right:22px}.fp .k small{display:block;font-size:9px;color:#6B7A99}.fp .k b{font-size:14px}
+      .fp .sd{width:100%;border-collapse:separate;border-spacing:8px 0;margin:0 -8px 12px}.fp .sd td{border:1px solid #E4DCCD;border-radius:8px;padding:10px 12px;width:33%;vertical-align:top}
+      .fp .sd small{display:block;font-size:9px;color:#6B7A99;margin-bottom:3px}.fp .sd b{font-size:17px}`;
+    const ass = assinatura
+      ? `<img src="${assinatura}" style="height:70px;margin:6px 0 2px"><div style="border-top:1px solid #0B1628;padding-top:4px;width:260px"><b>${esc(colab.nome)}</b><br><span style="color:#6B7A99">Assinado em ${esc(quando)}${aparelho ? ' · ' + esc(aparelho) : ''}</span></div>`
+      : `<div style="height:70px;margin:6px 0 2px;border:1.5px dashed #E4DCCD;border-radius:6px;display:flex;align-items:center;justify-content:center;color:#6B7A99">Aguardando assinatura</div><div style="border-top:1px solid #0B1628;padding-top:4px;width:260px"><b>${esc(colab.nome)}</b></div>`;
+    const body = `<div class="fp">
       <div style="background:#0B1628;padding:16px 22px;color:#fff">
         <table style="width:100%;border-collapse:collapse"><tr>
           <td style="border:0;padding:0;width:120px"><img src="${logo}" style="width:105px"></td>
-          <td style="border:0;padding:0;text-align:right"><div style="font-size:9px;letter-spacing:1px;color:#D9733A">Departamento Pessoal</div><div style="font-size:17px;margin-top:4px">Folha de ponto · ${nomeMes(ym)}</div></td>
+          <td style="border:0;padding:0;text-align:right"><div style="font-size:9.5px;color:#D9733A">Departamento Pessoal</div><div style="font-size:17px;margin-top:4px">Folha de ponto · ${nomeMes(ym)}</div></td>
         </tr></table>
       </div>
       <div style="height:3px;background:#C1652F"></div>
       <div style="padding:16px 22px">
-        <table style="width:100%;border-collapse:collapse;margin-bottom:12px"><tr>
-          <td style="border:0;padding:0"><b style="font-size:13px">${esc(colab.nome)}</b><br><span style="color:#6B7A99">${esc(colab.cargo || '')}${colab.matricula ? ' · Matrícula ' + esc(colab.matricula) : ''} · Admissão ${br(colab.admissao)}</span></td>
-        </tr></table>
+        <div style="margin-bottom:12px"><b style="font-size:13px">${esc(colab.nome)}</b><br><span style="color:#6B7A99">${esc(colab.cargo || '')}${colab.matricula ? ' · Matrícula ' + esc(colab.matricula) : ''} · Admissão ${br(colab.admissao)}</span></div>
         <div style="background:#F8F8F6;border:1px solid #E4DCCD;border-radius:8px;padding:10px 14px;margin-bottom:12px">
-          <span class="k"><small>Trabalhado</small><b>${P.fmt(r.trab)}</b></span>
-          <span class="k"><small>Saldo do mês</small><b>${P.sinal(r.saldo)}</b></span>
-          <span class="k"><small>Banco de horas</small><b>${P.sinal(r.banco)}</b></span>
+          <span class="k"><small>Trabalhado no mês</small><b>${P.fmt(r.trab)}</b></span>
           <span class="k"><small>Faltas</small><b>${r.faltas}</b></span>
         </div>
         <table style="width:100%;border-collapse:collapse">
           <thead><tr><th ${th}>Dia</th><th ${th}>Entrada</th><th ${th}>Almoço</th><th ${th}>Volta</th><th ${th}>Saída</th><th ${th}>Trabalhado</th><th ${th}>Saldo</th><th ${th}>Situação</th></tr></thead>
           <tbody>${linhas}</tbody>
         </table>
-        <div style="margin-top:22px;border:1px solid #E4DCCD;border-radius:8px;padding:12px 14px">
-          <div style="font-size:9px;letter-spacing:1px;text-transform:uppercase;color:#6B7A99">Declaro que os horários acima conferem com a minha jornada</div>
-          <img src="${assinatura}" style="height:70px;margin:6px 0 2px">
-          <div style="border-top:1px solid #0B1628;padding-top:4px;width:260px"><b>${esc(colab.nome)}</b><br><span style="color:#6B7A99">Assinado em ${esc(quando)}${aparelho ? ' · ' + esc(aparelho) : ''}</span></div>
+        <div style="margin-top:18px;font-size:12px;font-weight:bold">Banco de horas</div>
+        <table class="sd" style="margin-top:8px"><tr>
+          <td><small>Vindo de ${nomeMes(mesAnterior(ym)).toLowerCase()}</small><b style="color:${cor(r.anterior)}">${P.sinal(r.anterior)}</b></td>
+          <td><small>Saldo de ${nomeMes(ym).toLowerCase()}</small><b style="color:${cor(r.saldo)}">${P.sinal(r.saldo)}</b></td>
+          <td style="background:#F1ECE3"><small>Acumulado para ${nomeMes(mesSeguinte(ym)).toLowerCase()}</small><b style="color:${cor(r.banco)}">${P.sinal(r.banco)}</b></td>
+        </tr></table>
+        <div style="background:${r.saldo < 0 ? '#FBEDE5' : r.saldo > 0 ? '#E8F3EC' : '#F8F8F6'};border-radius:8px;padding:10px 14px;font-size:11.5px">${esc(fraseSaldo(P, r, ym))}</div>
+        <div style="margin-top:18px;border:1px solid #E4DCCD;border-radius:8px;padding:12px 14px">
+          <div style="font-size:9.5px;color:#6B7A99">Declaro que os horários acima conferem com a minha jornada.</div>
+          ${ass}
         </div>
         <p style="color:#6B7A99;font-size:8.5px;margin-top:14px">Park Sul Imóveis · Departamento Pessoal · Documento gerado pelo app do DP. Os registros originais e os ajustes ficam guardados.</p>
-      </div></body></html>`;
+      </div></div>`;
+    return { css, body, r };
+  }
+
+  /** Página da folha de ponto no visual da Park Sul, pronta para virar PDF. */
+  async function folhaHTML(P, ctx, colab, ym, hoje, assinatura, quando, aparelho) {
+    const f = await folhaPartes(P, ctx, colab, ym, hoje, assinatura, quando, aparelho);
+    return `<!DOCTYPE html><html><head><meta charset="utf-8"><style>body{margin:0}${f.css}</style></head><body>${f.body}</body></html>`;
   }
 
   const aparelhoCurto = () => { const u = navigator.userAgent; return /iPhone/.test(u) ? 'iPhone' : /iPad/.test(u) ? 'iPad' : /Android/.test(u) ? 'Android' : /Mac/.test(u) ? 'Mac' : /Windows/.test(u) ? 'Windows' : 'Navegador'; };
@@ -116,5 +143,5 @@
     return { completou: true, aqIni, aqFim, limite, usados, faltam: Math.max(0, 30 - usados), diasAteLimite: Math.round((new Date(limite + 'T12:00:00') - new Date(hoje + 'T12:00:00')) / 864e5) };
   }
 
-  window.DPDocs = { MESES, nomeMes, tituloDoc, mesAnterior, quadro, folhaHTML, resumoMes, aparelhoCurto, agoraBR, proximoExame, periodoFerias };
+  window.DPDocs = { MESES, nomeMes, tituloDoc, mesAnterior, quadro, folhaHTML, folhaPartes, mesSeguinte, resumoMes, aparelhoCurto, agoraBR, proximoExame, periodoFerias };
 })();

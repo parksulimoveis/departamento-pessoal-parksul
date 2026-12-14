@@ -3,12 +3,12 @@
   'use strict';
   const { sb, esc, $, br, DOW, ORD, ORDL, erroMsg, ok, carregar, enviarArquivo, abrirArquivo, tema, comprovanteHTML } = window.DP;
   const P = window.PontoCalc;
-  let ctx = null, eu = null, meuId = null, previa = false, marcando = false, geo = null, view = 'ponto', olho = false;
+  let ctx = null, eu = null, meuId = null, folhaYm = null, previa = false, marcando = false, geo = null, view = 'ponto', olho = false;
 
   tema();
 
   /* ---------- navegação ---------- */
-  const telas = ['login', 'senha', 'ponto', 'espelho', 'atestados', 'docs', 'ferias', 'comprovantes'];
+  const telas = ['login', 'senha', 'ponto', 'espelho', 'folha', 'atestados', 'docs', 'ferias', 'comprovantes'];
   function mostrar(v) {
     view = v;
     telas.forEach(t => { $('#v-' + t).hidden = t !== v; });
@@ -22,7 +22,7 @@
   }
   function irPara(v) {
     if (v === 'bater') { mostrar('ponto'); setTimeout(() => { $('#pCard').scrollIntoView({ behavior: 'smooth', block: 'center' }); const b = $('#pBater'); if (!b.disabled && !b.hidden) b.focus(); }, 60); return; }
-    if (v === 'folha') { $('#eMes').value = P.addDia(P.hojeSP().slice(0, 7) + '-01', -1).slice(0, 7); mostrar('espelho'); return; }
+    if (v === 'folha') { folhaYm = null; mostrar('folha'); return; }
     if (v === 'ajuste') { if (previa) return; abrirAjuste(P.hojeSP()); return; }
     if (v === 'espelho' && view !== 'espelho') $('#eMes').value = P.hojeSP().slice(0, 7);
     mostrar(v);
@@ -110,6 +110,7 @@
     if (!ctx || !eu) return;
     if (view === 'ponto') renderPonto();
     if (view === 'espelho') renderEspelho();
+    if (view === 'folha') renderFolhaView();
     if (view === 'atestados') renderAtestados();
     if (view === 'comprovantes') renderComprovantes();
     if (view === 'docs' || view === 'ferias') renderDocs();
@@ -314,11 +315,54 @@
     const f = (ctx.folhasAss || []).find(x => x.colaborador_id === eu.id && x.ym === ym);
     if (f) { el.innerHTML = `<div class="folha ok"><span><b>Folha de ${esc(D.nomeMes(ym))} assinada</b><small>em ${esc(new Date(f.em).toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo' }))}</small></span>${f.drive_id ? `<button class="btn ghost sm" type="button" data-abrir="${esc(f.drive_id)}">Abrir PDF</button>` : ''}</div>`; return; }
     if (ym >= hoje.slice(0, 7) || ym < (eu.admissao || '').slice(0, 7) || ym < '2026-12') { el.innerHTML = ''; return; }
-    el.innerHTML = `<div class="folha"><span><b>Folha de ${esc(D.nomeMes(ym))} pronta para assinar</b><small>Confira os horários abaixo e assine com o dedo.</small></span><button class="btn sm" type="button" data-folha="${ym}">Assinar</button></div>`;
+    el.innerHTML = `<div class="folha"><span><b>Folha de ${esc(D.nomeMes(ym))} pronta para assinar</b><small>Abra a folha em PDF, confira e assine com o dedo.</small></span><button class="btn sm" type="button" data-verfolha="${ym}">Ver folha</button></div>`;
   }
   $('#eFolha').addEventListener('click', e => {
     const a = e.target.closest('[data-abrir]'); if (a) { abrirArquivo(a.dataset.abrir); return; }
-    const f = e.target.closest('[data-folha]'); if (f) abrirAssinatura({ ym: f.dataset.folha });
+    const f = e.target.closest('[data-verfolha]'); if (f) { folhaYm = f.dataset.verfolha; mostrar('folha'); }
+  });
+
+  /* ---------- folha de ponto do mês (prévia em PDF, assinatura e arquivo no Drive) ---------- */
+  function mesesFolha(hoje) {
+    const ini = [(ctx.config && ctx.config.inicio_banco) || '2026-12-01', eu.admissao || '', '2026-12-01'].sort().pop().slice(0, 7);
+    const l = []; for (let ym = hoje.slice(0, 7); ym >= ini && l.length < 24; ym = D.mesAnterior(ym)) l.push(ym);
+    return l;
+  }
+  let folhaVez = 0;
+  async function renderFolhaView() {
+    const hoje = P.hojeSP(); const meses = mesesFolha(hoje); const atual = hoje.slice(0, 7);
+    const assinadas = (ctx.folhasAss || []).filter(x => x.colaborador_id === eu.id);
+    if (!folhaYm || !meses.includes(folhaYm)) {
+      const ant = D.mesAnterior(atual);
+      folhaYm = meses.includes(ant) && !assinadas.some(x => x.ym === ant) ? ant : meses[0];
+    }
+    const ym = folhaYm;
+    $('#fMeses').innerHTML = meses.map(m => { const a = assinadas.some(x => x.ym === m); return `<button type="button" role="tab" aria-selected="${m === ym}" data-fym="${m}">${esc(D.nomeMes(m))}<small>${a ? 'Assinada' : m === atual ? 'Em andamento' : 'Para assinar'}</small></button>`; }).join('');
+    const f = assinadas.find(x => x.ym === ym);
+    const quando = f ? new Date(f.em).toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo', day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : '';
+    if (f) $('#fAviso').innerHTML = `<div class="folha ok"><span><b>Folha de ${esc(D.nomeMes(ym))} assinada</b><small>Em ${esc(quando)}. ${f.drive_id ? 'Guardada no Drive, não muda mais. Abaixo, uma cópia para consulta.' : 'O PDF está sendo guardado no Drive.'}</small></span>${f.drive_id ? `<button class="btn sm" type="button" data-abrir="${esc(f.drive_id)}">Abrir PDF</button>` : ''}</div>`;
+    else if (ym === atual) $('#fAviso').innerHTML = `<div class="folha"><span><b>${esc(D.nomeMes(ym))} ainda está em andamento</b><small>Você assina no começo do mês que vem. Abaixo, como a folha está até hoje.</small></span></div>`;
+    else $('#fAviso').innerHTML = `<div class="folha"><span><b>Folha de ${esc(D.nomeMes(ym))} pronta para assinar</b><small>Confira os horários e os saldos. Se estiver tudo certo, assine com o dedo.</small></span><button class="btn sm" type="button" data-folha="${ym}">Assinar</button></div>`;
+    const vez = ++folhaVez;
+    const doc = await D.folhaPartes(P, ctx, eu, ym, hoje, null);
+    if (vez !== folhaVez) return;
+    const host = $('#fDoc'); const raiz = host.shadowRoot || host.attachShadow({ mode: 'open' });
+    raiz.innerHTML = `<style>:host{display:block}.pg{width:720px;transform-origin:0 0}${doc.css}</style><div class="pg">${doc.body}</div>`;
+    ajustarFolha();
+    if (f) host.classList.add('copia'); else host.classList.remove('copia');
+  }
+  function ajustarFolha() {
+    const host = $('#fDoc'); const pg = host.shadowRoot && host.shadowRoot.querySelector('.pg'); if (!pg) return;
+    const cheio = host.classList.contains('zoom');
+    const z = cheio ? 1 : Math.min(1, (host.clientWidth - 2) / 720); pg.style.transform = `scale(${z})`;
+    host.style.height = Math.ceil(pg.offsetHeight * z) + 'px';
+  }
+  addEventListener('resize', () => { if (view === 'folha') ajustarFolha(); });
+  $('#fDoc').addEventListener('click', () => { $('#fDoc').classList.toggle('zoom'); ajustarFolha(); });
+  $('#fMeses').addEventListener('click', e => { const b = e.target.closest('[data-fym]'); if (b) { folhaYm = b.dataset.fym; renderFolhaView(); } });
+  $('#fAviso').addEventListener('click', e => {
+    const a = e.target.closest('[data-abrir]'); if (a) { abrirArquivo(a.dataset.abrir); return; }
+    const f = e.target.closest('[data-folha]'); if (f && !previa) abrirAssinatura({ ym: f.dataset.folha });
   });
 
   /* ---------- espelho ---------- */

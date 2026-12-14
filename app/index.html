@@ -14,11 +14,11 @@
 <link rel="apple-touch-icon" href="icon-192.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;500;600;700&family=Jost:wght@300;500;600;700&family=IBM+Plex+Mono:wght@500&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="styles.css?v=24">
+<link rel="stylesheet" href="styles.css?v=25">
 </head>
 <body>
 <header class="top"><div class="in">
-  <a class="lg" href="./"><img src="logo-branco.png?v=24" alt="Park Sul Imóveis · Netimóveis"></a>
+  <a class="lg" href="./"><img src="logo-branco.png?v=25" alt="Park Sul Imóveis · Netimóveis"></a>
   <span class="mod">Departamento Pessoal</span>
   <span class="sp"></span>
   <nav class="modo" id="modo" hidden aria-label="Versão"><a href="rh.html">Gestor</a><a href="./" aria-current="page">Colaborador</a></nav>
@@ -30,7 +30,7 @@
   <!-- Login -->
   <section id="v-login" class="gate" hidden>
     <form id="fLogin" class="gbox">
-      <div class="glogo"><img src="logo-branco.png?v=24" alt="Park Sul Imóveis"><span>Departamento Pessoal</span></div>
+      <div class="glogo"><img src="logo-branco.png?v=25" alt="Park Sul Imóveis"><span>Departamento Pessoal</span></div>
       <label class="f">E-mail<input class="inp" id="lEmail" name="email" type="email" autocomplete="username webauthn" inputmode="email" required></label>
       <label class="f">Senha<span class="pwbox"><input class="inp" id="lSenha" name="password" type="password" autocomplete="current-password webauthn" required><button type="button" class="pweye" aria-label="Mostrar senha" aria-pressed="false"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg></button></span></label>
       <p class="err" id="lMsg" role="alert"></p>
@@ -42,7 +42,7 @@
 
   <section id="v-senha" class="gate" hidden>
     <form id="fSenha" class="gbox">
-      <div class="glogo"><img src="logo-branco.png?v=24" alt="Park Sul Imóveis"><span>Departamento Pessoal</span></div>
+      <div class="glogo"><img src="logo-branco.png?v=25" alt="Park Sul Imóveis"><span>Departamento Pessoal</span></div>
       <p class="gmsg">Crie sua senha. Use pelo menos 8 caracteres.</p>
       <label class="f">Nova senha<span class="pwbox"><input class="inp" id="nSenha" type="password" autocomplete="new-password" minlength="8" required><button type="button" class="pweye" aria-label="Mostrar senha" aria-pressed="false"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg></button></span></label>
       <p class="err" id="nMsg" role="alert"></p>
@@ -93,6 +93,16 @@
     <div class="hh"><button type="button" class="hb" data-ir="ponto" aria-label="Voltar"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button><h2>Férias</h2></div>
     <div class="card"><h2>Minhas férias</h2><div id="dFer"></div></div>
     <div class="card" style="margin-top:16px"><h2>Exame periódico</h2><div id="dExa"></div></div>
+  </section>
+
+  <!-- Folha de ponto -->
+  <section id="v-folha" class="app" hidden>
+    <div class="hh"><button type="button" class="hb" data-ir="ponto" aria-label="Voltar"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button><h2>Folha de ponto</h2></div>
+    <div class="fmeses" id="fMeses" role="tablist" aria-label="Mês da folha"></div>
+    <div id="fAviso"></div>
+    <div class="fdoc" id="fDoc" title="Toque para ampliar"></div>
+    <p class="note" style="margin-top:8px">Toque na folha para ampliar ou reduzir.</p>
+    <p class="note">Viu algo errado? <button type="button" class="link" data-ir="espelho">Peça o ajuste no espelho</button> antes de assinar. Depois de assinada, a folha fica guardada no Drive e não muda mais.</p>
   </section>
 
   <!-- Espelho -->
@@ -191,11 +201,11 @@
 </dialog>
 
 <script src="vendor/supabase-2.49.4.js"></script>
-<script src="config.js?v=24"></script>
-<script src="calc.js?v=24"></script>
-<script src="api.js?v=24"></script>
-<script src="docs.js?v=24"></script>
-<script src="menu.js?v=24"></script>
-<script src="app.js?v=24"></script>
+<script src="config.js?v=25"></script>
+<script src="calc.js?v=25"></script>
+<script src="api.js?v=25"></script>
+<script src="docs.js?v=25"></script>
+<script src="menu.js?v=25"></script>
+<script src="app.js?v=25"></script>
 </body>
 </html>
