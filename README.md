@@ -114,3 +114,16 @@ app/api.js, config.js      conexão com o Supabase e o Apps Script
 app/vendor/                biblioteca do Supabase (supabase-js 2.49.4, licença MIT)
 apps-script/Comprovantes.gs envio de arquivos ao Drive e cópia para a planilha
 ```
+
+## Ferramentas do Claude Code neste repositório
+
+Configuradas em `.claude/settings.json` e `.mcp.json`, valem para toda conversa do Claude Code aberta neste repositório.
+
+| Ferramenta | Origem | Para que serve | Proteções |
+|---|---|---|---|
+| Superpowers | Loja oficial de plugins da Anthropic (`superpowers@claude-plugins-official`), código em github.com/obra/superpowers | Planejar, testar e revisar antes de entregar | Só instruções em texto; não envia dados para fora |
+| Chrome DevTools MCP | Google, github.com/ChromeDevTools/chrome-devtools-mcp (Apache-2.0), versão fixa 1.16.0 | Abrir as telas do app num navegador e testar | Estatísticas de uso desligadas, consulta ao CrUX desligada, checagem de atualização desligada, navegador isolado (perfil temporário, sem senhas salvas) e sem janela |
+
+Não instalados: MarkItDown (servidor MCP ainda em versão de teste, sem autenticação e com acesso a qualquer arquivo ou link), OmniRoute e Graphify.
+
+Bloqueios: o Claude não lê `.env`, chaves, certificados, credenciais, planilhas `.csv`/`.xlsx` e backups (lista em `permissions.deny`).
