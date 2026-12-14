@@ -6,7 +6,7 @@
  *   SUPABASE_URL          https://SEU-PROJETO.supabase.co
  *   SUPABASE_ANON_KEY     chave pública (anon / publishable)
  *   SUPABASE_SERVICE_KEY  chave service_role (secreta: só aqui, nunca no site)
- *   PASTA_ID              id da pasta "DP Park Sul – Comprovantes" no Drive
+ *   PASTA_ID              (automático) id da pasta "Departamento Pessoal"; rode criarPastas() uma vez
  *   PLANILHA_ID           (opcional) planilha onde o sistema principal lê o ponto
  *
  * Implantar > Nova implantação > App da Web: executar como "Eu", acesso "Qualquer pessoa".
@@ -17,6 +17,9 @@
 const TIPOS = { 'application/pdf': '%PDF', 'image/png': '\u0089PNG', 'image/jpeg': 'ÿØÿ' };
 const EXT = { 'application/pdf': '.pdf', 'image/png': '.png', 'image/jpeg': '.jpg' };
 const MAX = 10 * 1024 * 1024;
+/** Pastas dentro de "Departamento Pessoal". Cada uma se divide por ano e, dentro do ano, por colaborador. */
+const CATEGORIAS = ['Folha de pagamento', 'Atestados', 'Documentos assinados', 'Folha de ponto assinada'];
+const MESES = ['Janeiro','Fevereiro','Março','Abril','Maio','Junho','Julho','Agosto','Setembro','Outubro','Novembro','Dezembro'];
 
 function doGet() { return json_({ ok: true }); }
 
@@ -26,6 +29,7 @@ function doPost(e) {
     const quem = autenticar_(req.token);
     if (req.acao === 'enviar') return json_(enviar_(req, quem));
     if (req.acao === 'ver') return json_(ver_(req, quem));
+    if (req.acao === 'pdf') return json_(pdf_(req, quem));
     throw erro_('Ação desconhecida.');
   } catch (err) {
     if (!err.publico) console.error(err);
@@ -62,9 +66,11 @@ function enviar_(req, quem) {
 
   const col = rest_('colaboradores?select=nome&id=eq.' + cid)[0];
   if (!col) throw erro_('Colaborador não encontrado.');
-  const nome = Utilities.formatDate(new Date(), 'America/Sao_Paulo', 'yyyy-MM-dd_HHmm') + '_' +
-    String(req.nome || 'arquivo').replace(/\.[^.]*$/, '').replace(/[^\p{L}\p{N} ._()-]/gu, '_').slice(0, 80) + EXT[mime];
-  const arq = pasta_(cid, col.nome).createFile(Utilities.newBlob(bytes, mime, nome));
+  const cat = categoria_(req.categoria || 'Atestados');
+  if (!quem.rh && cat !== 'Atestados') throw erro_('Sem permissão.');
+  const ano = ano_(req.ano);
+  const nome = (req.titulo ? limpar_(req.titulo) : Utilities.formatDate(new Date(), 'America/Sao_Paulo', 'dd-MM-yyyy HH.mm') + ' · ' + limpar_(String(req.nome || 'arquivo').replace(/\.[^.]*$/, ''))) + ' · ' + col.nome + EXT[mime];
+  const arq = pasta_(cid, col.nome, cat, ano).createFile(Utilities.newBlob(bytes, mime, nome));
   arq.setDescription('Enviado por ' + quem.nome + ' pelo app do ponto');
   return { ok: true, id: arq.getId(), nome: nome };
 }
@@ -75,19 +81,65 @@ function ver_(req, quem) {
   const a = rest_('abonos?select=colaborador_id&anexo_drive_id=eq.' + encodeURIComponent(id))[0];
   if (!a || (!quem.rh && a.colaborador_id !== quem.colaborador_id)) throw erro_('Arquivo não encontrado.');
   const f = DriveApp.getFileById(id);
-  const raiz = props_().PASTA_ID; let dentro = false; const pais = f.getParents();
-  while (pais.hasNext()) { const p = pais.next(); if (p.getId() === raiz || (p.getParents().hasNext() && p.getParents().next().getId() === raiz)) dentro = true; }
+  const raiz = props_().PASTA_ID; let dentro = false; let p = f.getParents().hasNext() ? f.getParents().next() : null;
+  for (let i = 0; p && i < 5 && !dentro; i++) { if (p.getId() === raiz) dentro = true; p = p.getParents().hasNext() ? p.getParents().next() : null; }
   if (!dentro) throw erro_('Arquivo não encontrado.');
   const b = f.getBlob();
   return { ok: true, mime: b.getContentType(), nome: f.getName(), base64: Utilities.base64Encode(b.getBytes()) };
 }
 
-/** Pasta do colaborador dentro da pasta do RH (cria na primeira vez). */
-function pasta_(cid, nome) {
+/**
+ * Departamento Pessoal / <categoria> / <ano> / <nome do colaborador>
+ * Ex.: Departamento Pessoal / Folha de pagamento / 2027 / Maria Eduarda Martins Cavalcante / Holerite · Janeiro de 2027 · Maria Eduarda Martins Cavalcante.pdf
+ */
+function pasta_(cid, nome, cat, ano) {
   const raiz = DriveApp.getFolderById(props_().PASTA_ID);
-  const it = raiz.getFoldersByName(cid);
-  if (it.hasNext()) return it.next();
-  const p = raiz.createFolder(cid); p.setDescription(nome); return p;
+  const pAno = filha_(filha_(raiz, cat), String(ano));
+  const it = pAno.getFolders();
+  while (it.hasNext()) { const f = it.next(); if (f.getDescription() === cid) { if (f.getName() !== nome) f.setName(nome); return f; } }
+  const p = pAno.createFolder(nome); p.setDescription(cid); return p;
+}
+function filha_(pai, nome) { const it = pai.getFoldersByName(nome); return it.hasNext() ? it.next() : pai.createFolder(nome); }
+function categoria_(c) { c = String(c); if (CATEGORIAS.indexOf(c) < 0) throw erro_('Pasta inválida.'); return c; }
+function ano_(a) { const n = +(a || Utilities.formatDate(new Date(), 'America/Sao_Paulo', 'yyyy')); if (!(n >= 2020 && n <= 2100)) throw erro_('Ano inválido.'); return n; }
+function limpar_(t) { return String(t).replace(/[\\/:*?"<>|]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 90); }
+
+/** Cria a pasta "Departamento Pessoal" com as pastas de cada assunto. Rode uma vez no editor. */
+function criarPastas() {
+  const props = PropertiesService.getScriptProperties();
+  let raiz = null;
+  try { raiz = props.getProperty('PASTA_ID') ? DriveApp.getFolderById(props.getProperty('PASTA_ID')) : null; } catch (x) { raiz = null; }
+  if (!raiz) { raiz = DriveApp.createFolder('Departamento Pessoal'); props.setProperty('PASTA_ID', raiz.getId()); }
+  const ano = Utilities.formatDate(new Date(), 'America/Sao_Paulo', 'yyyy');
+  CATEGORIAS.forEach(c => filha_(filha_(raiz, c), ano));
+  Logger.log('Pronto: ' + raiz.getUrl());
+}
+
+/**
+ * Transforma uma página (HTML no visual da Park Sul, montada pelo app) em PDF e guarda na pasta certa.
+ * Usado para a folha de ponto assinada e para documentos assinados pelo colaborador.
+ * req: {categoria, ano, mes (1-12), colaborador_id, titulo, html}
+ */
+function pdf_(req, quem) {
+  const cid = String(req.colaborador_id || '');
+  if (!/^[0-9a-f-]{36}$/.test(cid)) throw erro_('Colaborador inválido.');
+  if (!quem.rh && cid !== quem.colaborador_id) throw erro_('Sem permissão.');
+  const cat = categoria_(req.categoria);
+  if (!quem.rh && ['Folha de ponto assinada', 'Documentos assinados'].indexOf(cat) < 0) throw erro_('Sem permissão.');
+  const html = String(req.html || '');
+  if (!html || html.length > 3 * 1024 * 1024) throw erro_('Documento inválido.');
+  if (/<script|javascript:|<iframe|<object|<embed/i.test(html)) throw erro_('Documento inválido.');
+  const col = rest_('colaboradores?select=nome&id=eq.' + cid)[0];
+  if (!col) throw erro_('Colaborador não encontrado.');
+  const ano = ano_(req.ano);
+  const titulo = limpar_(req.titulo || (cat === 'Folha de ponto assinada' && req.mes ? 'Folha de ponto · ' + MESES[(+req.mes - 1) % 12] + ' de ' + ano : cat));
+  const nome = titulo + ' · ' + col.nome + '.pdf';
+  const pasta = pasta_(cid, col.nome, cat, ano);
+  const velho = pasta.getFilesByName(nome); while (velho.hasNext()) velho.next().setTrashed(true); // substitui a versão anterior
+  const blob = Utilities.newBlob(html, 'text/html', nome).getAs('application/pdf').setName(nome);
+  const arq = pasta.createFile(blob);
+  arq.setDescription('Gerado pelo app do DP em ' + Utilities.formatDate(new Date(), 'America/Sao_Paulo', 'dd/MM/yyyy HH:mm') + ' · ' + quem.nome);
+  return { ok: true, id: arq.getId(), nome: nome };
 }
 
 /* ===================================================================
@@ -145,6 +197,6 @@ function json_(o) { return ContentService.createTextOutput(JSON.stringify(o)).se
 /** Teste rápido: rode no editor para conferir as propriedades e o acesso à pasta. */
 function testar() {
   const p = props_();
-  Logger.log('Pasta: ' + DriveApp.getFolderById(p.PASTA_ID).getName());
+  Logger.log('Pasta: ' + DriveApp.getFolderById(p.PASTA_ID).getName() + ' · ' + DriveApp.getFolderById(p.PASTA_ID).getUrl());
   Logger.log('Colaboradores no Supabase: ' + rest_('colaboradores?select=id').length);
 }
