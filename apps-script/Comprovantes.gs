@@ -3,8 +3,7 @@
  *
  * Onde fica: um projeto do Apps Script na conta do RH (não na conta de marketing).
  * Propriedades do script (Configurações do projeto > Propriedades do script):
- *   SUPABASE_URL          https://SEU-PROJETO.supabase.co
- *   SUPABASE_ANON_KEY     chave pública (anon / publishable)
+ *   (o endereço e a chave pública do Supabase já estão no código)
  *   SUPABASE_SERVICE_KEY  chave service_role (secreta: só aqui, nunca no site)
  *   PASTA_ID              (automático) id da pasta "Departamento Pessoal"; rode criarPastas() uma vez
  *   PLANILHA_ID           (opcional) planilha onde o sistema principal lê o ponto
@@ -13,6 +12,10 @@
  * Quem chama precisa mandar o token de login do Supabase; o script confere o token
  * e só deixa a pessoa enviar ou abrir arquivos dela (o RH pode tudo).
  */
+
+/** Endereço e chave pública do Supabase (as mesmas do site; não são segredo). A chave secreta fica só nas Propriedades do script. */
+const SUPABASE_URL_PADRAO = 'https://ewdaqsydpqmfbidlvcxe.supabase.co';
+const SUPABASE_ANON_PADRAO = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImV3ZGFxc3lkcHFtZmJpZGx2Y3hlIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTcyMDM5MDEsImV4cCI6MjExMjc3OTkwMX0.azQnteCc1RK5XTEdtVvua7KFGnZKhVV2hh9zXxzaVxI';
 
 const TIPOS = { 'application/pdf': '%PDF', 'image/png': '\u0089PNG', 'image/jpeg': 'ÿØÿ' };
 const EXT = { 'application/pdf': '.pdf', 'image/png': '.png', 'image/jpeg': '.jpg' };
@@ -188,6 +191,7 @@ function rest_(caminho) {
 }
 function props_() {
   const p = PropertiesService.getScriptProperties().getProperties();
+  p.SUPABASE_URL = p.SUPABASE_URL || SUPABASE_URL_PADRAO; p.SUPABASE_ANON_KEY = p.SUPABASE_ANON_KEY || SUPABASE_ANON_PADRAO;
   ['SUPABASE_URL', 'SUPABASE_ANON_KEY', 'SUPABASE_SERVICE_KEY', 'PASTA_ID'].forEach(k => { if (!p[k]) throw new Error('Falta a propriedade ' + k); });
   p.SUPABASE_URL = p.SUPABASE_URL.replace(/\/+$/, '');
   return p;
