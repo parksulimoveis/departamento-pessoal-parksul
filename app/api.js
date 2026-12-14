@@ -111,9 +111,10 @@
 
   /** Gera o PDF de uma página no Drive (folha de ponto assinada, documentos assinados). */
   function gerarPdf(corpo) { return chamarDrive({ acao: 'pdf', ...corpo }); }
+  function resumoDia() { return chamarDrive({ acao: 'resumo' }); }
   const driveLigado = () => !!(C.DRIVE_URL && /^https:\/\/script\.google\.com\//.test(C.DRIVE_URL));
 
-  window.DP = { HASH_INICIAL, sb, esc, $, br, DOW, ORD, ORDL, erroMsg, ok, carregar, enviarArquivo, abrirArquivo, gerarPdf, driveLigado, tema, comprovanteHTML };
+  window.DP = { HASH_INICIAL, sb, esc, $, br, DOW, ORD, ORDL, erroMsg, ok, carregar, enviarArquivo, abrirArquivo, gerarPdf, resumoDia, driveLigado, tema, comprovanteHTML };
 })();
 
 // Mostrar/ocultar senha (olho), igual ao Sistema Park Sul

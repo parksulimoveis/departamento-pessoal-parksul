@@ -33,6 +33,7 @@ function doPost(e) {
     if (req.acao === 'enviar') return json_(enviar_(req, quem));
     if (req.acao === 'ver') return json_(ver_(req, quem));
     if (req.acao === 'pdf') return json_(pdf_(req, quem));
+    if (req.acao === 'resumo') return json_(resumo_(req, quem));
     throw erro_('Ação desconhecida.');
   } catch (err) {
     if (!err.publico) console.error(err);
@@ -211,6 +212,117 @@ function escrever_(ss, aba, cab, linhas) {
   sh.setFrozenRows(1);
 }
 
+/* ===================================================================
+ * Resumo do dia por e-mail
+ * Quando a pessoa bate o 4º ponto do dia, ela recebe um e-mail com os horários,
+ * o saldo do dia e o banco de horas acumulado. Um e-mail por pessoa por dia.
+ * O app avisa na hora; o gatilho de 10 em 10 minutos cobre quem ficou sem internet.
+ * Para ligar: rode instalarResumoDiario() uma vez e autorize o envio de e-mail.
+ * Para ver um exemplo na sua caixa: rode enviarResumoTeste().
+ * =================================================================== */
+const APP_URL = 'https://parksulimoveis.github.io/departamento-pessoal-parksul/app/';
+
+function resumo_(req, quem) {
+  return { ok: true, enviado: enviarResumo_(quem.colaborador_id, PontoCalc.hojeSP()) };
+}
+
+function instalarResumoDiario() {
+  ScriptApp.getProjectTriggers().filter(t => t.getHandlerFunction() === 'enviarResumosPendentes').forEach(t => ScriptApp.deleteTrigger(t));
+  ScriptApp.newTrigger('enviarResumosPendentes').timeBased().everyMinutes(10).create();
+  console.log('Resumo diário ligado. E-mails restantes hoje: ' + MailApp.getRemainingDailyQuota());
+}
+
+function enviarResumosPendentes() {
+  const hoje = PontoCalc.hojeSP();
+  const conta = {};
+  rest_('marcacoes?select=colaborador_id&data=eq.' + hoje).forEach(m => { conta[m.colaborador_id] = (conta[m.colaborador_id] || 0) + 1; });
+  Object.keys(conta).filter(c => conta[c] >= 4).forEach(c => { try { enviarResumo_(c, hoje); } catch (e) { console.error(e); } });
+  // limpa os registros de envio com mais de 10 dias
+  const props = PropertiesService.getScriptProperties(); const limite = PontoCalc.addDia(hoje, -10);
+  props.getKeys().filter(k => k.indexOf('resumo:') === 0 && k.slice(-10) < limite).forEach(k => props.deleteProperty(k));
+}
+
+function enviarResumo_(cid, ds) {
+  if (!/^[0-9a-f-]{36}$/.test(String(cid))) return false;
+  const props = PropertiesService.getScriptProperties(); const chave = 'resumo:' + cid + ':' + ds;
+  if (props.getProperty(chave)) return false;
+  const lock = LockService.getScriptLock(); lock.waitLock(20000);
+  try {
+    if (props.getProperty(chave)) return false;
+    const ctx = ctxResumo_(cid, ds); const colab = ctx.colaboradores[0];
+    if (!colab || !colab.ativo || !colab.email || colab.bate_ponto === false) return false;
+    const d = PontoCalc.calcDia(ctx, colab, ds, ds);
+    if (d.m.filter(Boolean).length < 4) return false;
+    const banco = PontoCalc.bancoAte(ctx, colab, ds, ds);
+    MailApp.sendEmail({ to: colab.email, name: 'Park Sul Imóveis · DP', subject: 'Park Sul Imóveis · Seus pontos de hoje (' + ds.slice(8) + '/' + ds.slice(5, 7) + ')', htmlBody: emailResumo_(colab, ds, d, banco) });
+    props.setProperty(chave, new Date().toISOString());
+    return true;
+  } finally { lock.releaseLock(); }
+}
+
+function ctxResumo_(cid, ds) {
+  const cfg = rest_('config?select=*&id=eq.1')[0] || {};
+  const desde = cfg.inicio_banco || '2026-12-04';
+  const f = '&colaborador_id=eq.' + cid + '&data=gte.' + desde + '&data=lte.' + ds;
+  return {
+    config: cfg,
+    colaboradores: rest_('colaboradores?select=*&id=eq.' + cid),
+    jornadas: rest_('jornadas?select=*'),
+    feriados: rest_('feriados?select=*'),
+    marcacoes: rest_('marcacoes?select=*' + f + '&order=registrado_em'),
+    ajustes: rest_('ajustes?select=*' + f),
+    abonos: rest_('abonos?select=*' + f),
+    folgas: rest_('autorizacoes_folga?select=*' + f)
+  };
+}
+
+function escH_(v) { return String(v == null ? '' : v).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
+
+function emailResumo_(colab, ds, d, banco) {
+  const P = PontoCalc;
+  const DIAS = ['domingo', 'segunda-feira', 'terça-feira', 'quarta-feira', 'quinta-feira', 'sexta-feira', 'sábado'];
+  const cor = v => v > 0 ? '#1F7A4D' : v < 0 ? '#B4441C' : '#0B1628';
+  const nomes = ['Entrada', 'Saída para o almoço', 'Volta do almoço', 'Saída'];
+  const caixas = d.slots.map((s, i) => `<td style="width:25%;padding:4px"><div style="border:1px solid #E4DCCD;border-radius:10px;padding:10px 6px;text-align:center"><div style="font-size:11px;color:#6B7A99">${nomes[i]}</div><div style="font-size:19px;font-weight:bold;margin-top:4px;color:#0B1628">${escH_(s.hora || '—')}</div></div></td>`).join('');
+  const fora = d.slots.some(s => s.marcacao && s.marcacao.dentro_local === false && s.marcacao.avaliacao !== 'aceita');
+  const saldoTxt = d.tipo === 'extra' ? 'Dia de folga: as horas contam depois que o RH autorizar.'
+    : d.saldo > 0 ? `Hoje você ficou com saldo positivo de ${P.fmt(d.saldo)}.`
+    : d.saldo < 0 ? `Hoje você ficou com saldo negativo de ${P.fmt(d.saldo)}.`
+    : 'Hoje você cumpriu a jornada certinho.';
+  const linha = (rot, val, c) => `<tr><td style="padding:9px 0;border-bottom:1px solid #E4DCCD;color:#33405A;font-size:14px">${rot}</td><td style="padding:9px 0;border-bottom:1px solid #E4DCCD;text-align:right;font-weight:bold;font-size:15px;color:${c || '#0B1628'}">${val}</td></tr>`;
+  return `<div style="background:#F1ECE3;padding:28px 12px;font-family:Arial,Helvetica,sans-serif">
+  <div style="max-width:540px;margin:0 auto;background:#ffffff;border-radius:14px;overflow:hidden;border:1px solid #E4DCCD">
+    <div style="background:#0B1628;padding:22px 24px;text-align:center">
+      <img src="${APP_URL}logo-branco.png" alt="Park Sul Imóveis" width="120" style="display:inline-block;width:120px;height:auto;border:0">
+      <div style="margin-top:10px;font-size:12px;color:#D9733A">Departamento pessoal</div>
+    </div>
+    <div style="padding:24px 22px 6px;color:#0B1628">
+      <h1 style="margin:0 0 6px;font-size:20px;line-height:1.3">Olá, ${escH_(String(colab.nome).split(' ')[0])}! Seus pontos de hoje foram registrados.</h1>
+      <p style="margin:0 0 16px;font-size:14px;color:#6B7A99">${DIAS[P.dow(ds)]}, ${ds.slice(8)}/${ds.slice(5, 7)}/${ds.slice(0, 4)}</p>
+      <table style="width:100%;border-collapse:collapse;margin:0 -4px 14px"><tr>${caixas}</tr></table>
+      <table style="width:100%;border-collapse:collapse">
+        ${linha('Trabalhado hoje', d.worked > 0 ? P.fmt(d.worked) : '—')}
+        ${d.J ? linha('Jornada do dia', P.fmt(d.J.esperado)) : ''}
+        ${linha('Saldo do dia', d.saldo ? P.sinal(d.saldo) : '0h00', cor(d.saldo))}
+        ${linha('Banco de horas acumulado', P.sinal(banco), cor(banco))}
+      </table>
+      <div style="margin:16px 0 0;background:${d.saldo < 0 ? '#FBEDE5' : d.saldo > 0 ? '#E8F3EC' : '#F8F8F6'};border-radius:10px;padding:12px 14px;font-size:14px;line-height:1.5">${saldoTxt}${fora ? '<br>Uma marcação foi feita fora da imobiliária e vai ser avaliada pelo RH.' : ''}</div>
+      <p style="margin:22px 0 8px;text-align:center"><a href="${APP_URL}" style="display:inline-block;background:#C1652F;color:#ffffff;text-decoration:none;font-weight:bold;font-size:15px;padding:13px 26px;border-radius:10px">Abrir meu ponto</a></p>
+      <p style="margin:10px 0 20px;font-size:12px;line-height:1.5;color:#6B7A99;text-align:center">Algo errado? Peça o ajuste no app. O RH aprova e o horário original fica guardado.</p>
+    </div>
+    <div style="background:#F8F8F6;border-top:1px solid #E4DCCD;padding:14px 24px;font-size:11px;color:#6B7A99;text-align:center">Park Sul Imóveis · Departamento Pessoal<br>E-mail automático, enviado no fim do seu dia de trabalho.</div>
+  </div>
+</div>`;
+}
+
+/** Manda para a sua própria caixa um exemplo do e-mail, com horários fictícios. */
+function enviarResumoTeste() {
+  const ds = PontoCalc.hojeSP();
+  const slots = ['08:02', '12:01', '13:00', '17:58'].map(h => ({ hora: h, marcacao: { dentro_local: true } }));
+  const d = { slots: slots, m: slots.map(s => s.hora), worked: 537, J: { esperado: 528 }, saldo: 9, tipo: 'ok' };
+  MailApp.sendEmail({ to: Session.getEffectiveUser().getEmail(), name: 'Park Sul Imóveis · DP', subject: 'Park Sul Imóveis · Seus pontos de hoje (exemplo)', htmlBody: emailResumo_({ nome: 'Colaborador Exemplo' }, ds, d, -45) });
+}
+
 /* ---------- apoio ---------- */
 function rest_(caminho) {
   const p = props_();
@@ -241,3 +353,149 @@ function testar() {
   Logger.log('Pasta: ' + DriveApp.getFolderById(p.PASTA_ID).getName() + ' · ' + DriveApp.getFolderById(p.PASTA_ID).getUrl());
   Logger.log('Colaboradores no Supabase: ' + rest_('colaboradores?select=id').length);
 }
+
+/* ===================================================================
+ * Regras de cálculo do ponto: cópia de app/calc.js (manter igual).
+ * =================================================================== */
+/* DP Park Sul · regras de cálculo do ponto
+   Usado pelo app do colaborador, pelo painel do RH e pelo sistema principal.
+
+   - Tolerância (CLT, art. 58, §1º): variações de até 5 minutos por marcação, somando até 10 no dia,
+     não contam. Se a soma passar de 10, conta tudo.
+   - Banco de horas a partir de config.inicio_banco (04/12/2026), somado ao saldo inicial de cada pessoa.
+   - Fim de semana, feriado e dia fora da jornada: a marcação fica registrada, mas só conta
+     depois que o RH autoriza.
+   - Abono aprovado: dia inteiro zera o dia; abono parcial (ex.: 08:30–10:30) cobre o débito
+     até o número de minutos abonados.
+   - Marcação "desconsiderada" pelo RH não entra no cálculo. Ajuste aprovado substitui o horário,
+     mas o original continua guardado. */
+(function (root) {
+  'use strict';
+  const min = t => { if (!t) return null; const [h, m] = String(t).slice(0, 5).split(':').map(Number); return h * 60 + m; };
+  const hhmm = m => `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
+  const iso = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  const addDia = (ds, n) => { const d = new Date(ds + 'T12:00:00'); d.setDate(d.getDate() + n); return iso(d); };
+  const dow = ds => new Date(ds + 'T12:00:00').getDay();
+  const fmt = m => { const a = Math.abs(Math.round(m)); return `${Math.floor(a / 60)}h${String(a % 60).padStart(2, '0')}`; };
+  const sinal = m => m === 0 ? '0h00' : (m > 0 ? '+' : '−') + fmt(m);
+  const hojeSP = () => iso(new Date(new Date().toLocaleString('en-US', { timeZone: 'America/Sao_Paulo' })));
+
+  /** Jornada do dia: a própria da pessoa (mais recente até a data) ou a geral. */
+  function jornadaDoDia(jornadas, colabId, ds) {
+    const ultima = l => l.filter(j => j.vigente_desde <= ds).sort((a, b) => b.vigente_desde.localeCompare(a.vigente_desde))[0];
+    const j = ultima(jornadas.filter(j => j.colaborador_id === colabId)) || ultima(jornadas.filter(j => !j.colaborador_id));
+    const d = j && j.dias && j.dias[String(dow(ds))];
+    if (!d) return null;
+    const ini = min(d.ini), fim = min(d.fim), intervalo = +d.intervalo || 0;
+    return { ini, fim, intervalo, esperado: fim - ini - intervalo, texto: `${d.ini}–${d.fim}, ${intervalo} min de intervalo` };
+  }
+
+  /** As 4 marcações que valem no dia, com a origem de cada uma. */
+  function marcasDoDia(ctx, colabId, ds) {
+    const regs = ctx.marcacoes.filter(m => m.colaborador_id === colabId && m.data === ds)
+      .sort((a, b) => a.registrado_em.localeCompare(b.registrado_em));
+    const validas = regs.filter(m => m.avaliacao !== 'desconsiderada');
+    const slots = [0, 1, 2, 3].map(i => {
+      const r = validas[i];
+      return { hora: r ? r.hora.slice(0, 5) : '', original: r ? r.hora.slice(0, 5) : '', marcacao: r || null, ajuste: null, pendente: null };
+    });
+    const ajs = ctx.ajustes.filter(a => a.colaborador_id === colabId && a.data === ds);
+    ajs.filter(a => a.status === 'aprovado').sort((a, b) => String(a.decidido_em).localeCompare(String(b.decidido_em)))
+      .forEach(a => { const s = slots[a.ordem - 1]; s.hora = a.hora ? a.hora.slice(0, 5) : ''; s.ajuste = a; });
+    ajs.filter(a => a.status === 'pendente').forEach(a => { slots[a.ordem - 1].pendente = a; });
+    return { slots, m: slots.map(s => s.hora), regs };
+  }
+
+  /** Cálculo de um dia. */
+  function calcDia(ctx, colab, ds, hoje) {
+    hoje = hoje || hojeSP();
+    const cfg = ctx.config || {};
+    const tol = cfg.tolerancia_marcacao ?? 5, tolDia = cfg.tolerancia_dia ?? 10;
+    const { slots, m, regs } = marcasDoDia(ctx, colab.id, ds);
+    const feriado = (ctx.feriados || []).find(f => f.data === ds);
+    const J = feriado ? null : jornadaDoDia(ctx.jornadas || [], colab.id, ds);
+    const abonos = (ctx.abonos || []).filter(a => a.colaborador_id === colab.id && a.data === ds);
+    const abonoOk = abonos.filter(a => a.status === 'aprovado');
+    const abonoDia = abonoOk.find(a => !a.inicio);
+    const abonoMin = abonoOk.filter(a => a.inicio).reduce((s, a) => s + (min(a.fim) - min(a.inicio)), 0);
+    const filled = m.filter(Boolean).length;
+    let worked = null;
+    if (m[0] && m[3]) worked = (m[1] && m[2]) ? (min(m[1]) - min(m[0])) + (min(m[3]) - min(m[2])) : (min(m[3]) - min(m[0])) - (J ? J.intervalo : 0);
+    const base = { ds, slots, m, regs, J, feriado, abonos, worked, esperado: J ? J.esperado : 0, saldo: 0 };
+    const D = (tipo, txt, saldo = 0, extra = {}) => ({ ...base, tipo, txt, saldo, ...extra });
+
+    if (ds < colab.admissao || (colab.desligamento && ds > colab.desligamento)) return D('fora', '—');
+    if (ds < (cfg.inicio_banco || '2026-12-04')) return D('antes', filled ? 'Antes do banco de horas' : '');
+    if (ds > hoje) return D('futuro', feriado ? feriado.nome : J ? '' : 'Folga');
+
+    if (!J) { // folga, fim de semana ou feriado
+      if (!filled) return D('folga', feriado ? feriado.nome : 'Folga');
+      const aut = (ctx.folgas || []).find(f => f.colaborador_id === colab.id && f.data === ds);
+      const st = aut ? aut.status : 'pendente';
+      // em folga vale a soma dos pares completos (entrada–saída), mesmo sem almoço
+      const pares = (m[0] && m[1] ? min(m[1]) - min(m[0]) : 0) + (m[2] && m[3] ? min(m[3]) - min(m[2]) : 0);
+      const w = (m[0] && m[3] && !m[1] && !m[2]) ? min(m[3]) - min(m[0]) : pares;
+      return D('extra', st === 'aprovado' ? 'Trabalho em folga autorizado' : st === 'recusado' ? 'Trabalho em folga recusado' : 'Aguardando autorização do RH',
+        st === 'aprovado' && w > 0 ? w : 0, { autorizacao: st, worked: w || null });
+    }
+    if (abonoDia) return D('abono', 'Abonado: ' + abonoDia.motivo);
+    if (!filled) {
+      if (ds === hoje) return D('andamento', 'Sem marcação ainda');
+      const s = Math.min(0, -J.esperado + abonoMin);
+      return D('falta', abonoMin ? 'Falta com abono parcial' : 'Falta', s);
+    }
+    const incompleta = !(m[0] && m[3]) || (!!m[1] !== !!m[2]);
+    if (incompleta) return D(ds === hoje ? 'andamento' : 'incompleta', ds === hoje ? 'Em andamento' : 'Marcação incompleta: peça ajuste');
+
+    // variações: entrada antes = crédito; saída depois = crédito; intervalo menor = crédito
+    const dev = [J.ini - min(m[0]), min(m[3]) - J.fim];
+    if (m[1] && m[2]) dev.push(J.intervalo - (min(m[2]) - min(m[1])));
+    const pequenas = dev.filter(x => Math.abs(x) <= tol);
+    const somaPeq = pequenas.reduce((a, x) => a + Math.abs(x), 0);
+    const contam = somaPeq <= tolDia ? dev.map(x => Math.abs(x) <= tol ? 0 : x) : dev;
+    let saldo = contam.reduce((a, x) => a + x, 0);
+    if (saldo < 0 && abonoMin) {
+      saldo = Math.min(0, saldo + abonoMin);
+      return D('ok', saldo === 0 ? 'Abonado (parcial)' : 'Débito (com abono parcial)', saldo);
+    }
+    const txt = saldo === 0 ? (dev.some(Boolean) ? 'Dentro da tolerância' : 'Normal') : saldo > 0 ? 'Crédito' : 'Débito';
+    return D('ok', txt, saldo);
+  }
+
+  /** Banco de horas acumulado até "ate" (inclusive). */
+  function bancoAte(ctx, colab, ate, hoje) {
+    hoje = hoje || hojeSP();
+    const inicio = [ctx.config?.inicio_banco || '2026-12-04', colab.admissao].sort().pop();
+    let t = +colab.saldo_inicial_min || 0;
+    for (let ds = inicio; ds <= ate; ds = addDia(ds, 1)) t += calcDia(ctx, colab, ds, hoje).saldo;
+    return t;
+  }
+
+  /** Dias de um mês ("2026-12"). */
+  function diasDoMes(ym) {
+    const [y, mo] = ym.split('-').map(Number); const n = new Date(y, mo, 0).getDate();
+    return Array.from({ length: n }, (_, i) => `${ym}-${String(i + 1).padStart(2, '0')}`);
+  }
+
+  /** Tudo que precisa de decisão do RH. */
+  function pendencias(ctx, colabs, hoje) {
+    hoje = hoje || hojeSP();
+    const nome = id => (colabs.find(c => c.id === id) || {}).nome || '—';
+    const out = [];
+    ctx.ajustes.filter(a => a.status === 'pendente').forEach(a => out.push({ tipo: 'ajuste', data: a.data, colaborador_id: a.colaborador_id, nome: nome(a.colaborador_id), item: a }));
+    (ctx.abonos || []).filter(a => a.status === 'pendente').forEach(a => out.push({ tipo: 'abono', data: a.data, colaborador_id: a.colaborador_id, nome: nome(a.colaborador_id), item: a }));
+    ctx.marcacoes.filter(m => m.dentro_local === false && !m.avaliacao).forEach(m => out.push({ tipo: 'local', data: m.data, colaborador_id: m.colaborador_id, nome: nome(m.colaborador_id), item: m }));
+    const vistos = new Set();
+    ctx.marcacoes.forEach(m => {
+      const k = m.colaborador_id + m.data; if (vistos.has(k)) return; vistos.add(k);
+      const c = colabs.find(x => x.id === m.colaborador_id); if (!c) return;
+      const d = calcDia(ctx, c, m.data, hoje);
+      if (d.tipo === 'extra' && d.autorizacao === 'pendente') out.push({ tipo: 'folga', data: m.data, colaborador_id: c.id, nome: c.nome, item: d });
+      if (d.tipo === 'incompleta' && !d.slots.some(s => s.pendente)) out.push({ tipo: 'incompleta', data: m.data, colaborador_id: c.id, nome: c.nome, item: d });
+    });
+    return out.sort((a, b) => a.data.localeCompare(b.data));
+  }
+
+  root.PontoCalc = { min, hhmm, iso, addDia, dow, fmt, sinal, hojeSP, jornadaDoDia, marcasDoDia, calcDia, bancoAte, diasDoMes, pendencias };
+  if (typeof module !== 'undefined') module.exports = root.PontoCalc;
+})(this);

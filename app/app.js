@@ -221,6 +221,8 @@
       ctx.marcacoes.push(m); fim();
       $('#pMsg').textContent = `Marcação registrada às ${m.hora.slice(0, 5)}. Comprovante nº ${String(m.nsr).padStart(9, '0')}.`;
       verComprovante(m);
+      // 4º ponto do dia: pede o e-mail com o resumo (o servidor confere e manda uma vez só)
+      if (window.DP.driveLigado() && ctx.marcacoes.filter(x => x.colaborador_id === eu.id && x.data === m.data).length >= 4) window.DP.resumoDia().catch(() => {});
     } catch (err) { fim(); $('#pMsg').textContent = erroMsg(err); $('#pMsg').className = 'msg err'; setTimeout(() => { $('#pMsg').className = 'msg'; }, 6000); }
   });
 

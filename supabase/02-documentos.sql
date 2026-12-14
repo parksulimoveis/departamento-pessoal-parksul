@@ -132,3 +132,6 @@ grant select on public.colaboradores, public.marcacoes, public.ajustes, public.a
 
 -- Folha travada: o script do Drive grava o id do PDF uma única vez (só onde ainda está vazio).
 grant update (drive_id) on public.folhas to service_role;
+
+-- Resumo do dia por e-mail: o script do Drive lê a jornada, os feriados e as folgas para calcular o saldo.
+grant select on public.config, public.jornadas, public.feriados, public.autorizacoes_folga to service_role;
