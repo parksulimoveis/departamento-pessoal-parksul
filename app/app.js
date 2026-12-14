@@ -6,7 +6,6 @@
   let ctx = null, eu = null, marcando = false, geo = null, view = 'ponto';
 
   tema();
-  if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
 
   /* ---------- navegação ---------- */
   const telas = ['login', 'senha', 'ponto', 'espelho', 'atestados', 'comprovantes'];

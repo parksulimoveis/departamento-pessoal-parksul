@@ -76,5 +76,29 @@
       + (m.avaliacao === 'desconsiderada' ? '<hr><b>Marcação desconsiderada pelo RH.</b>' : '');
   }
 
+
+  /* Atualização disponível: quando sai uma versão nova, aparece um aviso para atualizar com um toque */
+  function avisoAtualizacao() {
+    if (!('serviceWorker' in navigator)) return;
+    let recarregando = false;
+    navigator.serviceWorker.addEventListener('controllerchange', () => { if (!recarregando) { recarregando = true; location.reload(); } });
+    const mostrar = w => {
+      if (document.getElementById('upd')) return;
+      const d = document.createElement('div'); d.id = 'upd'; d.setAttribute('role', 'status');
+      d.innerHTML = '<span class="upd-i"><svg viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-3-6.7L21 8M21 3v5h-5"/></svg></span><span class="upd-t"><b>Atualização disponível</b><small>Uma versão nova do DP Park Sul está pronta.</small></span><button type="button">Atualizar</button>';
+      d.querySelector('button').addEventListener('click', () => { d.querySelector('button').textContent = 'Atualizando…'; w.postMessage('atualizar'); setTimeout(() => location.reload(), 2500); });
+      document.body.appendChild(d); requestAnimationFrame(() => d.classList.add('on'));
+    };
+    navigator.serviceWorker.register('sw.js').then(reg => {
+      if (reg.waiting && navigator.serviceWorker.controller) mostrar(reg.waiting);
+      reg.addEventListener('updatefound', () => { const w = reg.installing; if (!w) return;
+        w.addEventListener('statechange', () => { if (w.state === 'installed' && navigator.serviceWorker.controller) mostrar(w); }); });
+      const checar = () => reg.update().catch(() => {});
+      setInterval(checar, 15 * 60 * 1000);
+      document.addEventListener('visibilitychange', () => { if (!document.hidden) checar(); });
+    }).catch(() => {});
+  }
+  avisoAtualizacao();
+
   window.DP = { HASH_INICIAL, sb, esc, $, br, DOW, ORD, ORDL, erroMsg, ok, carregar, enviarArquivo, abrirArquivo, tema, comprovanteHTML };
 })();
