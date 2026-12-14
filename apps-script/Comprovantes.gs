@@ -140,7 +140,8 @@ function pdf_(req, quem) {
   const col = rest_('colaboradores?select=nome&id=eq.' + cid)[0];
   if (!col) throw erro_('Colaborador não encontrado.');
   const ano = ano_(req.ano);
-  const titulo = limpar_(req.titulo || (cat === 'Folha de ponto assinada' && req.mes ? 'Folha de ponto · ' + MESES[(+req.mes - 1) % 12] + ' de ' + ano : cat));
+  if (cat === 'Folha de ponto assinada') return folhaPdf_(req, quem, cid, col, ano, html);
+  const titulo = limpar_(req.titulo || cat);
   const nome = titulo + ' · ' + col.nome + '.pdf';
   const pasta = pasta_(cid, col.nome, cat, ano);
   const velho = pasta.getFilesByName(nome); while (velho.hasNext()) velho.next().setTrashed(true); // substitui a versão anterior
@@ -148,6 +149,31 @@ function pdf_(req, quem) {
   const arq = pasta.createFile(blob);
   arq.setDescription('Gerado pelo app do DP em ' + Utilities.formatDate(new Date(), 'America/Sao_Paulo', 'dd/MM/yyyy HH:mm') + ' · ' + quem.nome);
   return { ok: true, id: arq.getId(), nome: nome };
+}
+
+/**
+ * Folha de ponto assinada: é gerada uma única vez e fica travada.
+ * Só gera se a folha do mês já foi assinada no banco e ainda não tem PDF guardado.
+ * Nunca apaga nem troca o arquivo: se ele já existe, devolve o mesmo.
+ */
+function folhaPdf_(req, quem, cid, col, ano, html) {
+  const mes = +req.mes;
+  if (!(mes >= 1 && mes <= 12)) throw erro_('Mês inválido.');
+  const ym = ano + '-' + ('0' + mes).slice(-2);
+  const f = rest_('folhas?select=drive_id&colaborador_id=eq.' + cid + '&ym=eq.' + ym)[0];
+  if (!f) throw erro_('A folha deste mês ainda não foi assinada.');
+  if (f.drive_id) return { ok: true, id: f.drive_id, travada: true };
+  const nome = 'Folha de ponto · ' + MESES[mes - 1] + ' de ' + ano + ' · ' + col.nome + '.pdf';
+  const pasta = pasta_(cid, col.nome, 'Folha de ponto assinada', ano);
+  const ja = pasta.getFilesByName(nome);
+  let arq;
+  if (ja.hasNext()) arq = ja.next();   // já gerado antes (a conexão caiu no meio): usa o mesmo, sem trocar
+  else {
+    arq = pasta.createFile(Utilities.newBlob(html, 'text/html', nome).getAs('application/pdf').setName(nome));
+    arq.setDescription('Folha assinada · gerada pelo app do DP em ' + Utilities.formatDate(new Date(), 'America/Sao_Paulo', 'dd/MM/yyyy HH:mm') + ' · ' + quem.nome + ' · travada, não pode ser trocada');
+  }
+  restPatch_('folhas?colaborador_id=eq.' + cid + '&ym=eq.' + ym + '&drive_id=is.null', { drive_id: arq.getId() });
+  return { ok: true, id: arq.getId(), nome: nome, travada: true };
 }
 
 /* ===================================================================
@@ -192,6 +218,12 @@ function rest_(caminho) {
     headers: { apikey: p.SUPABASE_SERVICE_KEY, Authorization: 'Bearer ' + p.SUPABASE_SERVICE_KEY }, muteHttpExceptions: true });
   if (r.getResponseCode() >= 300) throw new Error('Supabase ' + r.getResponseCode() + ': ' + r.getContentText().slice(0, 200));
   return JSON.parse(r.getContentText());
+}
+function restPatch_(caminho, corpo) {
+  const p = props_();
+  const r = UrlFetchApp.fetch(p.SUPABASE_URL + '/rest/v1/' + caminho, { method: 'patch', contentType: 'application/json', payload: JSON.stringify(corpo),
+    headers: { apikey: p.SUPABASE_SERVICE_KEY, Authorization: 'Bearer ' + p.SUPABASE_SERVICE_KEY, Prefer: 'return=minimal' }, muteHttpExceptions: true });
+  if (r.getResponseCode() >= 300) throw new Error('Supabase ' + r.getResponseCode() + ': ' + r.getContentText().slice(0, 200));
 }
 function props_() {
   const p = PropertiesService.getScriptProperties().getProperties();

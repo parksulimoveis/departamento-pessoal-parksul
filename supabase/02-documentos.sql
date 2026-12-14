@@ -91,7 +91,11 @@ returns void language plpgsql security definer set search_path = public as $$
 begin
   if p_colaborador is distinct from meu_colaborador() and not sou_rh() then raise exception 'Sem permissão.'; end if;
   if p_drive_id !~ '^[A-Za-z0-9_-]{10,100}$' then raise exception 'Arquivo inválido.'; end if;
-  update folhas set drive_id = p_drive_id where colaborador_id = p_colaborador and ym = p_ym;
+  -- Folha assinada fica travada: o PDF é guardado uma vez só e não pode ser trocado.
+  update folhas set drive_id = p_drive_id where colaborador_id = p_colaborador and ym = p_ym and drive_id is null;
+  if not found and not exists (select 1 from folhas where colaborador_id = p_colaborador and ym = p_ym and drive_id = p_drive_id) then
+    raise exception 'Esta folha já está assinada e guardada. Ela não pode ser trocada.';
+  end if;
 end $$;
 
 revoke all on function public.dar_visto, public.assinar_folha, public.folha_no_drive from public, anon;
@@ -125,3 +129,6 @@ grant select on public.documentos, public.vistos, public.folhas, public.ferias, 
 -- O script do Drive também lê colaboradores e o ponto (só leitura).
 grant usage on schema public to service_role;
 grant select on public.colaboradores, public.marcacoes, public.ajustes, public.abonos to service_role;
+
+-- Folha travada: o script do Drive grava o id do PDF uma única vez (só onde ainda está vazio).
+grant update (drive_id) on public.folhas to service_role;
