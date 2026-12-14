@@ -221,3 +221,20 @@ body:has(#v-login:not([hidden])) main,body:has(#v-senha:not([hidden])) main{padd
 .gbox .err.ok{color:#9fd8b0}
 
 .gbox .glogo img{width:132px}
+
+/* ===== Documentos, assinatura e folha (v16) ===== */
+details.ano{border:1px solid var(--line);border-radius:12px;margin:0 0 10px;overflow:hidden}
+details.ano summary{cursor:pointer;list-style:none;display:flex;justify-content:space-between;align-items:center;padding:12px 14px;font:600 16px Jost,sans-serif;background:var(--sand)}
+details.ano summary::-webkit-details-marker{display:none}
+details.ano summary small{font:500 11px 'IBM Plex Mono',monospace;color:var(--mute);letter-spacing:.06em}
+.hol{display:flex;align-items:center;gap:10px;padding:10px 14px;border-top:1px solid var(--line);flex-wrap:wrap}
+.hol .t{flex:1;min-width:150px}.hol .t small{display:block;color:var(--mute);font-size:12px}
+.pdf{flex:none;font:600 10px 'IBM Plex Mono',monospace;color:#fff;background:var(--cobre);border-radius:6px;padding:5px 6px}
+.sig{position:relative;border:1.5px dashed var(--line);border-radius:12px;background:#fff;height:170px;margin:10px 0 6px}
+.sig canvas{width:100%;height:100%;display:block;border-radius:12px}
+.sig span{position:absolute;left:12px;bottom:8px;font-size:11px;color:#9AA3B5;pointer-events:none}
+label.opt{display:flex;gap:8px;align-items:center;color:var(--ink);font-weight:500;font-size:14px;margin-bottom:8px}
+.folha{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;border:1px solid var(--cobre);background:color-mix(in srgb,var(--cobre) 7%,var(--card));border-radius:14px;padding:12px 16px;margin:0 0 14px}
+.folha.ok{border-color:var(--line);background:var(--card)}
+.folha small{display:block;color:var(--mute);font-size:12px}
+.kpi-l{font-size:15px;margin:0 0 10px}

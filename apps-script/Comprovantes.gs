@@ -78,7 +78,8 @@ function enviar_(req, quem) {
 function ver_(req, quem) {
   const id = String(req.drive_id || '');
   if (!/^[A-Za-z0-9_-]{10,100}$/.test(id)) throw erro_('Arquivo não encontrado.');
-  const a = rest_('abonos?select=colaborador_id&anexo_drive_id=eq.' + encodeURIComponent(id))[0];
+  const q = encodeURIComponent(id);
+  const a = rest_('abonos?select=colaborador_id&anexo_drive_id=eq.' + q)[0] || rest_('documentos?select=colaborador_id&drive_id=eq.' + q)[0] || rest_('folhas?select=colaborador_id&drive_id=eq.' + q)[0];
   if (!a || (!quem.rh && a.colaborador_id !== quem.colaborador_id)) throw erro_('Arquivo não encontrado.');
   const f = DriveApp.getFileById(id);
   const raiz = props_().PASTA_ID; let dentro = false; let p = f.getParents().hasNext() ? f.getParents().next() : null;

@@ -73,7 +73,7 @@
   function render() {
     if (!ctx) return;
     document.querySelectorAll('#rhnav button').forEach(b => b.setAttribute('aria-current', b.dataset.t === aba ? 'page' : 'false'));
-    ['hoje', 'pend', 'espelho', 'equipe', 'config'].forEach(t => { $('#t-' + t).hidden = t !== aba; });
+    ['hoje', 'pend', 'espelho', 'docs', 'ferias', 'equipe', 'config'].forEach(t => { $('#t-' + t).hidden = t !== aba; });
     $('#hData').textContent = new Date().toLocaleDateString('pt-BR', { timeZone: 'America/Sao_Paulo', weekday: 'long', day: 'numeric', month: 'long' });
     $('#hIni').textContent = br(ctx.config.inicio_banco);
     const pend = P.pendencias(ctx, ctx.colaboradores);
@@ -82,6 +82,8 @@
     if (aba === 'pend') renderPend(pend);
     if (aba === 'espelho') renderEspelho();
     if (aba === 'equipe') renderEquipe();
+    if (aba === 'docs') renderDocs();
+    if (aba === 'ferias') renderFerias();
     if (aba === 'config') renderConfig();
   }
 
@@ -203,6 +205,102 @@
         p_motivo: $('#abMotivo').value, p_observacao: $('#abObs').value, p_anexo_drive_id: anexo ? anexo.id : null, p_anexo_nome: anexo ? anexo.nome : null }));
       $('#dAb').close(); await recarregar();
     } catch (err) { msg.className = 'msg err'; msg.textContent = erroMsg(err); } finally { $('#abOk').disabled = false; }
+  });
+
+
+  /* ---------- holerites e folhas assinadas ---------- */
+  const D = window.DPDocs;
+  const opcoesCol = () => ativos().map(c => `<option value="${esc(c.id)}">${esc(c.nome)}</option>`).join('');
+  $('#dMes').innerHTML = '<option value="">—</option>' + D.MESES.map((m, i) => `<option value="${i + 1}">${m}</option>`).join('');
+  { const [a, m] = D.mesAnterior(P.hojeSP()).split('-'); $('#dAno').value = a; $('#dMes').value = String(+m); $('#dAnoF').value = P.hojeSP().slice(0, 4); $('#fMesF').value = D.mesAnterior(P.hojeSP()); }
+  $('#dTipo').addEventListener('change', () => { if ($('#dTipo').value === '13º salário') $('#dMes').value = ''; });
+  ['#dAnoF', '#fMesF'].forEach(k => $(k).addEventListener('change', () => renderDocs()));
+  function renderDocs() {
+    const sel = $('#dCol').value; $('#dCol').innerHTML = opcoesCol(); if (sel) $('#dCol').value = sel;
+    const ano = +$('#dAnoF').value || +P.hojeSP().slice(0, 4);
+    const docs = (ctx.documentos || []).filter(d => d.ano === ano).sort((a, b) => (col(a.colaborador_id)?.nome || '').localeCompare(col(b.colaborador_id)?.nome || '') || (b.mes || 13) - (a.mes || 13));
+    const vis = id => (ctx.vistos || []).find(v => v.documento_id === id);
+    $('#dTb').innerHTML = docs.length ? docs.map(d => { const v = vis(d.id);
+      return `<tr><td><b>${esc(col(d.colaborador_id)?.nome || '—')}</b></td><td>${esc(D.tituloDoc(d))}</td><td>${br(d.enviado_em.slice(0, 10))}</td><td>${v ? `<button class="link" type="button" data-vis="${d.id}">${v.de_acordo ? '<span class="pill ok">De acordo</span>' : '<span class="pill warn">Apontou problema</span>'}</button>` : '<span class="pill">Aguardando</span>'}</td><td><button class="btn ghost sm" type="button" data-abrir="${esc(d.drive_id)}">Abrir</button> <button class="btn ghost sm" type="button" data-apagar="${d.id}">Apagar</button></td></tr>`; }).join('')
+      : `<tr><td colspan="5" class="note">Nenhum holerite enviado em ${ano}.</td></tr>`;
+    const ym = $('#fMesF').value || D.mesAnterior(P.hojeSP());
+    const fs = ctx.folhasAss || [];
+    $('#fFolhas').innerHTML = ativos().map(c => { const f = fs.find(x => x.colaborador_id === c.id && x.ym === ym);
+      return `<div><span><b>${esc(c.nome)}</b><br><small>${f ? 'Assinou em ' + esc(new Date(f.em).toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo' })) : 'Ainda não assinou'}</small></span>${f ? (f.drive_id ? `<button class="btn ghost sm" type="button" data-abrir="${esc(f.drive_id)}">PDF</button>` : `<button class="btn ghost sm" type="button" data-fass="${esc(c.id)}|${ym}">Ver assinatura</button>`) : '<span class="pill warn">Pendente</span>'}</div>`; }).join('');
+  }
+  $('#t-docs').addEventListener('click', async e => {
+    const a = e.target.closest('[data-abrir]'); if (a) { abrirArquivo(a.dataset.abrir); return; }
+    const v = e.target.closest('[data-vis]');
+    if (v) {
+      const d = ctx.documentos.find(x => x.id === +v.dataset.vis);
+      const r = await sb.from('vistos').select('*').eq('documento_id', d.id).single();
+      if (r.error) { alert(erroMsg(r.error)); return; }
+      const x = r.data;
+      $('#vT').textContent = D.tituloDoc(d) + ' · ' + (col(d.colaborador_id)?.nome || '');
+      $('#vB').innerHTML = `<p><b>${x.de_acordo ? 'De acordo' : 'Apontou um problema'}</b> em ${esc(new Date(x.em).toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo' }))}${x.aparelho ? ' · ' + esc(x.aparelho) : ''}</p>${x.obs ? `<p>"${esc(x.obs)}"</p>` : ''}<img alt="Assinatura" style="max-width:100%;border:1px solid var(--line);border-radius:10px;background:#fff" src="${esc(x.assinatura)}">`;
+      $('#dVisto').showModal(); return;
+    }
+    const f = e.target.closest('[data-fass]');
+    if (f) {
+      const [cid, ym] = f.dataset.fass.split('|');
+      const r = await sb.from('folhas').select('*').eq('colaborador_id', cid).eq('ym', ym).single();
+      if (r.error) { alert(erroMsg(r.error)); return; }
+      $('#vT').textContent = 'Folha de ' + D.nomeMes(ym) + ' · ' + (col(cid)?.nome || '');
+      $('#vB').innerHTML = `<p>Assinada em ${esc(new Date(r.data.em).toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo' }))}${r.data.aparelho ? ' · ' + esc(r.data.aparelho) : ''}</p><img alt="Assinatura" style="max-width:100%;border:1px solid var(--line);border-radius:10px;background:#fff" src="${esc(r.data.assinatura)}"><p class="note">O PDF vai para o Drive quando o Drive estiver ligado.</p>`;
+      $('#dVisto').showModal(); return;
+    }
+    const x = e.target.closest('[data-apagar]');
+    if (x && confirm('Apagar este holerite do app? O arquivo continua no Drive.')) {
+      try { ok(await sb.from('documentos').delete().eq('id', +x.dataset.apagar)); await recarregar(); } catch (err) { alert(erroMsg(err)); }
+    }
+  });
+  $('#fDoc').addEventListener('submit', async e => {
+    e.preventDefault(); const m = $('#dMsg'); m.className = 'msg'; m.textContent = '';
+    const file = $('#dArq').files[0]; const cid = $('#dCol').value; const tipo = $('#dTipo').value; const ano = +$('#dAno').value; const mes = $('#dMes').value ? +$('#dMes').value : null;
+    if (!file || file.type !== 'application/pdf') { m.textContent = 'Escolha o PDF.'; return; }
+    if (tipo !== '13º salário' && !mes) { m.textContent = 'Escolha o mês.'; return; }
+    const b = $('#dOk'); b.disabled = true; b.textContent = 'Enviando…';
+    try {
+      const titulo = D.tituloDoc({ tipo, ano, mes });
+      const j = await enviarArquivo(file, cid, { categoria: 'Folha de pagamento', ano, titulo });
+      const velho = (ctx.documentos || []).find(d => d.colaborador_id === cid && d.tipo === tipo && d.ano === ano && (d.mes || null) === mes);
+      if (velho) ok(await sb.from('documentos').delete().eq('id', velho.id));
+      ok(await sb.from('documentos').insert({ colaborador_id: cid, tipo, ano, mes, drive_id: j.id, nome: j.nome }));
+      m.textContent = `Pronto: ${titulo} de ${col(cid)?.nome.split(' ')[0]} enviado.`; $('#dArq').value = '';
+      await recarregar();
+    } catch (err) { m.className = 'msg err'; m.textContent = erroMsg(err); }
+    finally { b.disabled = false; b.textContent = 'Enviar PDF'; }
+  });
+
+  /* ---------- férias e exames ---------- */
+  function renderFerias() {
+    const hoje = P.hojeSP();
+    ['#feCol', '#exCol'].forEach(k => { const v = $(k).value; $(k).innerHTML = opcoesCol(); if (v) $(k).value = v; });
+    let vencendo = 0, exames = 0;
+    $('#feTb').innerHTML = ativos().map(c => {
+      const pf = D.periodoFerias(c, ctx.ferias || [], hoje); const ex = D.proximoExame(ctx.exames || [], c.id, hoje);
+      const prox = (ctx.ferias || []).filter(f => f.colaborador_id === c.id && f.inicio >= hoje && f.tipo === 'gozo').sort((a, b) => a.inicio.localeCompare(b.inicio))[0];
+      if (pf && pf.completou && pf.faltam && pf.diasAteLimite <= 60) vencendo++;
+      if (ex && ex.dias <= 30) exames++;
+      return `<tr><td><b>${esc(c.nome)}</b></td><td>${pf ? (pf.completou ? pf.faltam + ' dias' : '—') : '—'}</td><td>${pf && pf.completou ? br(pf.limite) + (pf.faltam && pf.diasAteLimite <= 60 ? ' <span class="pill warn">perto</span>' : '') : pf ? 'Completa 12 meses em ' + br(pf.proximo) : ''}</td><td>${prox ? br(prox.inicio) + ' · ' + prox.dias + ' dias' : ''}</td><td>${ex ? br(ex.vence) + (ex.dias < 0 ? ' <span class="pill warn">vencido</span>' : ex.dias <= 30 ? ' <span class="pill warn">pedir no Agios</span>' : '') : '<span class="note">sem exame lançado</span>'}</td></tr>`;
+    }).join('');
+    $('#feAlert').innerHTML = `<div><small>Férias com prazo perto</small><b>${vencendo}</b></div><div><small>Exames para pedir</small><b>${exames}</b></div>`;
+    const fs = (ctx.ferias || []).slice().sort((a, b) => b.inicio.localeCompare(a.inicio));
+    $('#feList').innerHTML = fs.length ? fs.map(f => `<div><span><b>${esc(col(f.colaborador_id)?.nome || '—')}</b> · ${br(f.inicio)} · ${f.dias} dias${f.tipo === 'venda' ? ' vendidos' : ''}</span><span><span class="pill">${esc(f.status)}</span> <button class="btn ghost sm" type="button" data-fdel="${f.id}">Apagar</button></span></div>`).join('') : '<p class="note">Nenhuma férias lançada.</p>';
+  }
+  $('#fFe').addEventListener('submit', async e => {
+    e.preventDefault(); $('#feMsg').className = 'msg'; $('#feMsg').textContent = '';
+    try { ok(await sb.from('ferias').insert({ colaborador_id: $('#feCol').value, inicio: $('#feIni').value, dias: +$('#feDias').value, tipo: $('#feTipo').value, status: $('#feSt').value }));
+      $('#feMsg').textContent = 'Férias salvas.'; await recarregar(); } catch (err) { $('#feMsg').className = 'msg err'; $('#feMsg').textContent = erroMsg(err); }
+  });
+  $('#fEx').addEventListener('submit', async e => {
+    e.preventDefault(); $('#exMsg').className = 'msg'; $('#exMsg').textContent = '';
+    try { ok(await sb.from('exames').insert({ colaborador_id: $('#exCol').value, tipo: $('#exTipo').value, data: $('#exData').value, validade_meses: +$('#exVal').value }));
+      $('#exMsg').textContent = 'Exame salvo.'; await recarregar(); } catch (err) { $('#exMsg').className = 'msg err'; $('#exMsg').textContent = erroMsg(err); }
+  });
+  $('#feList').addEventListener('click', async e => {
+    const b = e.target.closest('[data-fdel]'); if (!b || !confirm('Apagar estas férias?')) return;
+    try { ok(await sb.from('ferias').delete().eq('id', +b.dataset.fdel)); await recarregar(); } catch (err) { alert(erroMsg(err)); }
   });
 
   /* ---------- equipe e jornada ---------- */

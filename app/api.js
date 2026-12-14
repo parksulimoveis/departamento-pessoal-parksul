@@ -26,7 +26,16 @@
       sb.from('abonos').select('*').gte('data', desde).order('data').limit(10000),
       sb.from('autorizacoes_folga').select('*').gte('data', desde).limit(10000)
     ]).then(rs => rs.map(ok));
-    return { config, jornadas, feriados, colaboradores, marcacoes, ajustes, abonos, folgas };
+    // Documentos, folhas assinadas, férias e exames (se as tabelas ainda não existirem, segue sem eles)
+    const extra = q => q.then(r => r.error ? [] : r.data || []).catch(() => []);
+    const [documentos, vistos, folhasAss, ferias, exames] = await Promise.all([
+      extra(sb.from('documentos').select('*').order('ano', { ascending: false }).order('mes', { ascending: false })),
+      extra(sb.from('vistos').select('documento_id,colaborador_id,de_acordo,obs,aparelho,em')),
+      extra(sb.from('folhas').select('colaborador_id,ym,resumo,drive_id,em')),
+      extra(sb.from('ferias').select('*').order('inicio')),
+      extra(sb.from('exames').select('*').order('data'))
+    ]);
+    return { config, jornadas, feriados, colaboradores, marcacoes, ajustes, abonos, folgas, documentos, vistos, folhasAss, ferias, exames };
   }
 
   async function token() { const { data } = await sb.auth.getSession(); if (!data.session) throw new Error('Sessão expirada. Entre de novo.'); return data.session.access_token; }
@@ -41,11 +50,11 @@
 
   const TIPOS = { 'application/pdf': 1, 'image/png': 1, 'image/jpeg': 1 };
   /** Envia um arquivo (PDF, PNG ou JPG, até 10 MB) para a pasta do colaborador no Drive. Devolve {id, nome}. */
-  async function enviarArquivo(file, colaboradorId) {
+  async function enviarArquivo(file, colaboradorId, extra) {
     if (!TIPOS[file.type]) throw new Error('Envie PDF ou foto (PNG ou JPG).');
     if (file.size > 10 * 1024 * 1024) throw new Error('Arquivo acima de 10 MB.');
     const base64 = await new Promise((res, rej) => { const fr = new FileReader(); fr.onload = () => res(String(fr.result).split(',')[1]); fr.onerror = rej; fr.readAsDataURL(file); });
-    return chamarDrive({ acao: 'enviar', colaborador_id: colaboradorId, nome: file.name, mime: file.type, base64 });
+    return chamarDrive({ acao: 'enviar', colaborador_id: colaboradorId, nome: file.name, mime: file.type, base64, ...(extra || {}) });
   }
 
   /** Abre um anexo guardado no Drive (só para o dono ou o RH). */
@@ -100,7 +109,11 @@
   }
   avisoAtualizacao();
 
-  window.DP = { HASH_INICIAL, sb, esc, $, br, DOW, ORD, ORDL, erroMsg, ok, carregar, enviarArquivo, abrirArquivo, tema, comprovanteHTML };
+  /** Gera o PDF de uma página no Drive (folha de ponto assinada, documentos assinados). */
+  function gerarPdf(corpo) { return chamarDrive({ acao: 'pdf', ...corpo }); }
+  const driveLigado = () => !!(C.DRIVE_URL && /^https:\/\/script\.google\.com\//.test(C.DRIVE_URL));
+
+  window.DP = { HASH_INICIAL, sb, esc, $, br, DOW, ORD, ORDL, erroMsg, ok, carregar, enviarArquivo, abrirArquivo, gerarPdf, driveLigado, tema, comprovanteHTML };
 })();
 
 // Mostrar/ocultar senha (olho), igual ao Sistema Park Sul

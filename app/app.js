@@ -8,7 +8,7 @@
   tema();
 
   /* ---------- navegação ---------- */
-  const telas = ['login', 'senha', 'ponto', 'espelho', 'atestados', 'comprovantes'];
+  const telas = ['login', 'senha', 'ponto', 'espelho', 'atestados', 'docs', 'comprovantes'];
   function mostrar(v) {
     view = v;
     telas.forEach(t => { $('#v-' + t).hidden = t !== v; });
@@ -86,6 +86,7 @@
     if (view === 'espelho') renderEspelho();
     if (view === 'atestados') renderAtestados();
     if (view === 'comprovantes') renderComprovantes();
+    if (view === 'docs') renderDocs();
   }
 
   /* ---------- bater ponto ---------- */
@@ -178,11 +179,101 @@
   }
   $('#cList').addEventListener('click', e => { const b = e.target.closest('[data-nsr]'); if (!b) return; const m = ctx.marcacoes.find(x => String(x.nsr) === b.dataset.nsr); if (m) verComprovante(m); });
 
+
+  /* ---------- documentos: holerites, férias, exames ---------- */
+  const D = window.DPDocs;
+  function renderDocs() {
+    const hoje = P.hojeSP();
+    const meus = (ctx.documentos || []).filter(d => d.colaborador_id === eu.id);
+    const visto = id => (ctx.vistos || []).find(v => v.documento_id === id);
+    const anos = [...new Set(meus.map(d => d.ano))].sort((a, b) => b - a);
+    $('#dHol').innerHTML = anos.length ? anos.map((a, i) => `<details class="ano"${i === 0 ? ' open' : ''}><summary>${a}<small>${meus.filter(d => d.ano === a).length} de 14</small></summary>${meus.filter(d => d.ano === a).map(d => {
+      const v = visto(d.id);
+      return `<div class="hol"><span class="pdf">PDF</span><span class="t"><b>${esc(D.tituloDoc(d))}</b><small>${v ? (v.de_acordo ? 'Visto dado em ' : 'Você apontou um problema em ') + br(v.em.slice(0, 10)) : 'Aguardando o seu visto'}</small></span>
+        <button class="btn ghost sm" type="button" data-abrir="${esc(d.drive_id)}">Abrir</button>${v ? `<span class="pill ${v.de_acordo ? 'ok' : 'warn'}">${v.de_acordo ? 'De acordo' : 'Em análise'}</span>` : `<button class="btn sm" type="button" data-visto="${d.id}">Dar visto</button>`}</div>`;
+    }).join('')}</details>`).join('') : '<p class="note">Quando o Financeiro enviar o seu holerite, ele aparece aqui, separado por ano.</p>';
+
+    const pf = D.periodoFerias(eu, ctx.ferias || [], hoje);
+    const fs = (ctx.ferias || []).filter(f => f.colaborador_id === eu.id).sort((a, b) => b.inicio.localeCompare(a.inicio));
+    const prox = fs.filter(f => f.inicio >= hoje && f.tipo === 'gozo').slice(-1)[0];
+    $('#dFer').innerHTML = (pf && pf.completou
+      ? `<p class="kpi-l"><b>${pf.faltam} dias</b> para tirar até <b>${br(pf.limite)}</b>${pf.faltam && pf.diasAteLimite <= 60 ? ' <span class="pill warn">prazo perto</span>' : ''}</p>`
+      : pf ? `<p class="note">Você completa 12 meses de casa em ${br(pf.proximo)}. Aí ganha 30 dias de férias.</p>` : '')
+      + (prox ? `<p>Próximas: <b>${br(prox.inicio)}</b>, ${prox.dias} dias <span class="pill">${esc(prox.status)}</span></p>` : '')
+      + (fs.length ? `<div class="list">${fs.slice(0, 6).map(f => `<div><span>${br(f.inicio)} · ${f.dias} dias ${f.tipo === 'venda' ? 'vendidos' : ''}</span><small class="r">${esc(f.status)}</small></div>`).join('')}</div>` : '<p class="note">Nenhuma férias lançada ainda.</p>');
+
+    const ex = D.proximoExame(ctx.exames || [], eu.id, hoje);
+    $('#dExa').innerHTML = ex ? `<p>Último: ${esc(ex.ultimo.tipo)} em ${br(ex.ultimo.data)}</p><p>Próximo até <b>${br(ex.vence)}</b>${ex.dias < 0 ? ' <span class="pill warn">vencido</span>' : ex.dias <= 30 ? ' <span class="pill warn">em ' + ex.dias + ' dias</span>' : ''}</p><p class="note">A gestão marca o exame para você.</p>` : '<p class="note">Nenhum exame lançado ainda.</p>';
+  }
+  $('#v-docs').addEventListener('click', e => {
+    const a = e.target.closest('[data-abrir]'); if (a) { abrirArquivo(a.dataset.abrir); return; }
+    const v = e.target.closest('[data-visto]'); if (v) abrirAssinatura({ doc: +v.dataset.visto });
+  });
+
+  /* ---------- assinatura: visto no holerite e folha de ponto ---------- */
+  const pad = D.quadro($('#assC')); let assAlvo = null;
+  function abrirAssinatura(alvo) {
+    assAlvo = alvo; $('#assMsg').textContent = ''; $('#assObs').value = ''; $('#assObsL').hidden = true;
+    document.querySelector('[name=assOk][value="1"]').checked = true;
+    if (alvo.doc) {
+      const d = ctx.documentos.find(x => x.id === alvo.doc);
+      $('#assT').textContent = 'Visto no ' + D.tituloDoc(d).split(' · ')[0].toLowerCase();
+      $('#assInfo').innerHTML = `Abra o PDF e confira. Se estiver tudo certo, assine. A sua assinatura vale para todos os documentos do arquivo de <b>${esc(D.tituloDoc(d))}</b>.`;
+      $('#assVisto').hidden = false; $('#assOk').textContent = 'Dar visto';
+    } else {
+      $('#assT').textContent = 'Assinar folha de ponto';
+      $('#assInfo').innerHTML = `Confira os horários de <b>${esc(D.nomeMes(alvo.ym))}</b>. Se precisar corrigir algo, peça o ajuste antes de assinar.`;
+      $('#assVisto').hidden = true; $('#assOk').textContent = 'Assinar folha';
+    }
+    $('#dAss').showModal(); pad.iniciar();
+  }
+  $('#assLimpar').addEventListener('click', () => pad.limpar());
+  $('#fAss').addEventListener('change', e => { if (e.target.name === 'assOk') $('#assObsL').hidden = e.target.value === '1'; });
+  $('#fAss').addEventListener('submit', async e => {
+    e.preventDefault(); $('#assMsg').textContent = '';
+    if (pad.vazio()) { $('#assMsg').textContent = 'Assine no quadro antes de salvar.'; return; }
+    const b = $('#assOk'); b.disabled = true; const txt = b.textContent; b.textContent = 'Salvando…';
+    try {
+      const png = pad.png();
+      if (assAlvo.doc) {
+        const deAcordo = document.querySelector('[name=assOk]:checked').value === '1';
+        ok(await sb.rpc('dar_visto', { p_documento: assAlvo.doc, p_de_acordo: deAcordo, p_obs: $('#assObs').value.trim() || null, p_assinatura: png, p_aparelho: D.aparelhoCurto() }));
+        $('#dAss').close(); await recarregar();
+      } else {
+        const hoje = P.hojeSP(); const r = D.resumoMes(P, ctx, eu, assAlvo.ym, hoje);
+        ok(await sb.rpc('assinar_folha', { p_ym: assAlvo.ym, p_assinatura: png, p_resumo: { trabalhado: r.trab, saldo: r.saldo, banco: r.banco, faltas: r.faltas }, p_aparelho: D.aparelhoCurto() }));
+        $('#dAss').close();
+        if (window.DP.driveLigado()) {
+          try {
+            const html = await D.folhaHTML(P, ctx, eu, assAlvo.ym, hoje, png, D.agoraBR(), D.aparelhoCurto());
+            const j = await window.DP.gerarPdf({ categoria: 'Folha de ponto assinada', ano: +assAlvo.ym.slice(0, 4), mes: +assAlvo.ym.slice(5), colaborador_id: eu.id, html });
+            ok(await sb.rpc('folha_no_drive', { p_colaborador: eu.id, p_ym: assAlvo.ym, p_drive_id: j.id }));
+          } catch (err) { $('#status').textContent = 'Folha assinada. O PDF vai para o Drive assim que a conexão voltar.'; }
+        }
+        await recarregar();
+      }
+    } catch (err) { $('#assMsg').textContent = erroMsg(err); }
+    finally { b.disabled = false; b.textContent = txt; }
+  });
+
+  function renderFolha(ym, hoje) {
+    const el = $('#eFolha'); if (!el) return;
+    const f = (ctx.folhasAss || []).find(x => x.colaborador_id === eu.id && x.ym === ym);
+    if (f) { el.innerHTML = `<div class="folha ok"><span><b>Folha de ${esc(D.nomeMes(ym))} assinada</b><small>em ${esc(new Date(f.em).toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo' }))}</small></span>${f.drive_id ? `<button class="btn ghost sm" type="button" data-abrir="${esc(f.drive_id)}">Abrir PDF</button>` : ''}</div>`; return; }
+    if (ym >= hoje.slice(0, 7) || ym < (eu.admissao || '').slice(0, 7) || ym < '2026-12') { el.innerHTML = ''; return; }
+    el.innerHTML = `<div class="folha"><span><b>Folha de ${esc(D.nomeMes(ym))} pronta para assinar</b><small>Confira os horários abaixo e assine com o dedo.</small></span><button class="btn sm" type="button" data-folha="${ym}">Assinar</button></div>`;
+  }
+  $('#eFolha').addEventListener('click', e => {
+    const a = e.target.closest('[data-abrir]'); if (a) { abrirArquivo(a.dataset.abrir); return; }
+    const f = e.target.closest('[data-folha]'); if (f) abrirAssinatura({ ym: f.dataset.folha });
+  });
+
   /* ---------- espelho ---------- */
   $('#eMes').value = P.hojeSP().slice(0, 7);
   $('#eMes').addEventListener('change', renderEspelho);
   function renderEspelho() {
     const hoje = P.hojeSP(); const ym = $('#eMes').value || hoje.slice(0, 7);
+    renderFolha(ym, hoje);
     $('#eTb').innerHTML = P.diasDoMes(ym).map(ds => {
       const d = P.calcDia(ctx, eu, ds, hoje);
       const off = ['folga', 'extra'].includes(d.tipo) || (d.tipo === 'futuro' && !d.J);

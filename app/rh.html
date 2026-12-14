@@ -11,7 +11,7 @@
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;500;600;700&family=Jost:wght@300;500;600;700&family=IBM+Plex+Mono:wght@500&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="styles.css?v=15">
+<link rel="stylesheet" href="styles.css?v=16">
 </head>
 <body>
 <header class="top"><div class="in">
@@ -25,7 +25,7 @@
 <main>
   <section id="v-login" class="gate" hidden>
     <form id="fLogin" class="gbox">
-      <div class="glogo"><img src="logo-branco.png?v=15" alt="Park Sul Imóveis"><span>Departamento Pessoal</span></div>
+      <div class="glogo"><img src="logo-branco.png?v=16" alt="Park Sul Imóveis"><span>Departamento Pessoal</span></div>
       <label class="f">E-mail<input class="inp" id="lEmail" name="email" type="email" autocomplete="username webauthn" inputmode="email" required></label>
       <label class="f">Senha<span class="pwbox"><input class="inp" id="lSenha" name="password" type="password" autocomplete="current-password webauthn" required><button type="button" class="pweye" aria-label="Mostrar senha" aria-pressed="false"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg></button></span></label>
       <p class="err" id="lMsg" role="alert"></p>
@@ -37,7 +37,7 @@
 
   <section id="v-senha" class="gate" hidden>
     <form id="fSenha" class="gbox">
-      <div class="glogo"><img src="logo-branco.png?v=15" alt="Park Sul Imóveis"><span>Departamento Pessoal</span></div>
+      <div class="glogo"><img src="logo-branco.png?v=16" alt="Park Sul Imóveis"><span>Departamento Pessoal</span></div>
       <p class="gmsg">Crie sua senha. Use pelo menos 8 caracteres.</p>
       <label class="f">Nova senha<span class="pwbox"><input class="inp" id="nSenha" type="password" autocomplete="new-password" minlength="8" required><button type="button" class="pweye" aria-label="Mostrar senha" aria-pressed="false"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg></button></span></label>
       <p class="err" id="nMsg" role="alert"></p>
@@ -51,7 +51,7 @@
     <p class="sub">Tolerância de 5 minutos por marcação, até 10 no dia (CLT, art. 58). Banco de horas desde <span id="hIni">04/12/2026</span>.</p>
     <nav class="rhnav" id="rhnav">
       <button data-t="hoje" aria-current="page">Hoje</button><button data-t="pend">Pendências <span id="nPend"></span></button>
-      <button data-t="espelho">Espelho</button><button data-t="equipe">Colaboradores</button><button data-t="config">Local e feriados</button>
+      <button data-t="espelho">Espelho</button><button data-t="docs">Holerites e folhas</button><button data-t="ferias">Férias e exames</button><button data-t="equipe">Colaboradores</button><button data-t="config">Local e feriados</button>
     </nav>
 
     <div id="t-hoje">
@@ -83,6 +83,55 @@
       <div class="card"><div class="list" id="qJList"></div></div>
     </div>
 
+    <div id="t-docs" hidden>
+      <div class="grid2">
+        <form class="card" id="fDoc">
+          <h2>Enviar holerite</h2>
+          <p class="note" style="margin:0 0 14px">Um PDF só por mês, com holerite, VT e comprovantes juntos. O colaborador vê só o dele e dá o visto com a assinatura.</p>
+          <label>Colaborador<select id="dCol" required></select></label>
+          <div class="row"><label>Tipo<select id="dTipo"><option>Holerite</option><option>Férias</option><option>13º salário</option></select></label>
+            <label>Mês<select id="dMes"></select></label><label>Ano<input id="dAno" type="number" min="2020" max="2100" required></label></div>
+          <label>Arquivo PDF<input id="dArq" type="file" accept="application/pdf" required></label>
+          <button class="btn" id="dOk" style="width:100%">Enviar PDF</button>
+          <p class="msg" id="dMsg" role="status"></p>
+        </form>
+        <div class="card">
+          <h2>Folhas de ponto assinadas</h2>
+          <div class="bar" style="margin:0 0 10px"><label style="margin:0">Mês<input id="fMesF" type="month"></label></div>
+          <div class="list" id="fFolhas"></div>
+        </div>
+      </div>
+      <div class="bar" style="margin-top:22px"><h2 style="margin:0">Holerites enviados</h2><label style="margin:0 0 0 auto">Ano<input id="dAnoF" type="number" min="2020" max="2100" style="width:100px"></label></div>
+      <div class="card scroll" style="padding:0"><table><thead><tr><th>Colaborador</th><th>Documento</th><th>Enviado em</th><th>Visto</th><th></th></tr></thead><tbody id="dTb"></tbody></table></div>
+    </div>
+
+    <div id="t-ferias" hidden>
+      <div class="stats" id="feAlert"></div>
+      <div class="grid2">
+        <form class="card" id="fFe">
+          <h2>Lançar férias</h2>
+          <label>Colaborador<select id="feCol" required></select></label>
+          <div class="row"><label>Início<input id="feIni" type="date" required></label><label>Dias<input id="feDias" type="number" min="1" max="30" value="30" required></label></div>
+          <div class="row"><label>Tipo<select id="feTipo"><option value="gozo">Descanso</option><option value="venda">Venda (abono)</option></select></label>
+            <label>Situação<select id="feSt"><option>Informado</option><option>Aprovado</option><option>Agendado</option></select></label></div>
+          <button class="btn" style="width:100%">Salvar férias</button>
+          <p class="msg" id="feMsg"></p>
+        </form>
+        <form class="card" id="fEx">
+          <h2>Lançar exame (ASO)</h2>
+          <label>Colaborador<select id="exCol" required></select></label>
+          <div class="row"><label>Tipo<select id="exTipo"><option>Periódico</option><option>Admissional</option><option>Retorno ao trabalho</option><option>Mudança de função</option><option>Demissional</option></select></label>
+            <label>Data<input id="exData" type="date" required></label><label>Validade (meses)<input id="exVal" type="number" min="0" max="60" value="12"></label></div>
+          <button class="btn" style="width:100%">Salvar exame</button>
+          <p class="msg" id="exMsg"></p>
+        </form>
+      </div>
+      <h2 style="margin-top:22px">Equipe</h2>
+      <div class="card scroll" style="padding:0"><table><thead><tr><th>Colaborador</th><th>Férias a tirar</th><th>Prazo</th><th>Próximas férias</th><th>Próximo exame</th></tr></thead><tbody id="feTb"></tbody></table></div>
+      <h2 style="margin-top:22px">Férias lançadas</h2>
+      <div class="card"><div class="list" id="feList"></div></div>
+    </div>
+
     <div id="t-config" hidden>
       <div class="grid2">
         <form class="card" id="fLoc">
@@ -106,6 +155,11 @@
   </section>
   <p class="note" id="status" style="text-align:center"></p>
 </main>
+
+<dialog id="dVisto">
+  <div class="dh"><h2 id="vT">Visto</h2><button type="button" class="x" data-close aria-label="Fechar">×</button></div>
+  <div class="db" id="vB"></div>
+</dialog>
 
 <dialog id="dAj"><form id="fAj">
   <div class="dh"><h2>Ajustar marcação</h2><button type="button" class="x" data-close aria-label="Fechar">×</button></div>
@@ -170,9 +224,10 @@
 </dialog>
 
 <script src="vendor/supabase-2.49.4.js"></script>
-<script src="config.js?v=15"></script>
-<script src="calc.js?v=15"></script>
-<script src="api.js?v=15"></script>
-<script src="rh.js?v=15"></script>
+<script src="config.js?v=16"></script>
+<script src="calc.js?v=16"></script>
+<script src="api.js?v=16"></script>
+<script src="docs.js?v=16"></script>
+<script src="rh.js?v=16"></script>
 </body>
 </html>
