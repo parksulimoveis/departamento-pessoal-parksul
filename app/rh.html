@@ -11,7 +11,7 @@
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;500;600;700&family=Jost:wght@300;500;600;700&family=IBM+Plex+Mono:wght@500&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="styles.css?v=9">
+<link rel="stylesheet" href="styles.css?v=10">
 </head>
 <body>
 <header class="top"><div class="in">
@@ -25,19 +25,19 @@
 <main>
   <section id="v-login" class="gate" hidden>
     <form id="fLogin" class="gbox">
-      <div class="glogo"><img src="logo-branco.png?v=9" alt="Park Sul Imóveis"><span>Departamento Pessoal</span></div>
+      <div class="glogo"><img src="logo-branco.png?v=10" alt="Park Sul Imóveis"><span>Departamento Pessoal</span></div>
       <label class="f">E-mail<input class="inp" id="lEmail" name="email" type="email" autocomplete="username webauthn" inputmode="email" required></label>
       <label class="f">Senha<span class="pwbox"><input class="inp" id="lSenha" name="password" type="password" autocomplete="current-password webauthn" required><button type="button" class="pweye" aria-label="Mostrar senha" aria-pressed="false"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg></button></span></label>
       <p class="err" id="lMsg" role="alert"></p>
       <div class="grow"><button class="gok">Entrar</button><button type="button" class="gbio" id="lRosto" aria-label="Entrar com o rosto" title="Entrar com o rosto"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 8V5.5A2.5 2.5 0 0 1 5.5 3H8M16 3h2.5A2.5 2.5 0 0 1 21 5.5V8M21 16v2.5a2.5 2.5 0 0 1-2.5 2.5H16M8 21H5.5A2.5 2.5 0 0 1 3 18.5V16"/><circle cx="12" cy="10" r="3"/><path d="M7.5 17.5c1-2 2.6-3 4.5-3s3.5 1 4.5 3"/></svg></button></div>
-      <button type="button" class="gesq" id="lReset">Esqueci minha senha</button>
+      <div class="glinks"><button type="button" class="gesq" id="lPrim">Primeiro acesso</button><button type="button" class="gesq" id="lReset">Esqueci minha senha</button></div>
       <p class="gnote">Tá sem acesso? Fale com a gerência.</p>
     </form>
   </section>
 
   <section id="v-senha" class="gate" hidden>
     <form id="fSenha" class="gbox">
-      <div class="glogo"><img src="logo-branco.png?v=9" alt="Park Sul Imóveis"><span>Departamento Pessoal</span></div>
+      <div class="glogo"><img src="logo-branco.png?v=10" alt="Park Sul Imóveis"><span>Departamento Pessoal</span></div>
       <p class="gmsg">Crie sua senha. Use pelo menos 8 caracteres.</p>
       <label class="f">Nova senha<span class="pwbox"><input class="inp" id="nSenha" type="password" autocomplete="new-password" minlength="8" required><button type="button" class="pweye" aria-label="Mostrar senha" aria-pressed="false"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg></button></span></label>
       <p class="err" id="nMsg" role="alert"></p>
@@ -167,9 +167,9 @@
 </dialog>
 
 <script src="vendor/supabase-2.49.4.js"></script>
-<script src="config.js?v=9"></script>
-<script src="calc.js?v=9"></script>
-<script src="api.js?v=9"></script>
-<script src="rh.js?v=9"></script>
+<script src="config.js?v=10"></script>
+<script src="calc.js?v=10"></script>
+<script src="api.js?v=10"></script>
+<script src="rh.js?v=10"></script>
 </body>
 </html>

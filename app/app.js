@@ -28,12 +28,14 @@
     if (error) $('#lMsg').textContent = /invalid/i.test(error.message) ? 'E-mail ou senha incorretos.' : erroMsg(error);
     else { try { localStorage.setItem('dp-salvou','1'); if (window.PasswordCredential) navigator.credentials.store(new PasswordCredential({ id: $('#lEmail').value.trim(), password: $('#lSenha').value })); } catch (err) {} }
   });
-  $('#lReset').addEventListener('click', async () => {
-    const email = $('#lEmail').value.trim();
-    if (!email) { $('#lMsg').textContent = 'Digite seu e-mail acima primeiro.'; $('#lEmail').focus(); return; }
+  ['#lReset', '#lPrim'].forEach(id => $(id).addEventListener('click', async () => {
+    const m = $('#lMsg'), email = $('#lEmail').value.trim(); m.classList.remove('ok');
+    if (!email) { m.textContent = 'Digite seu e-mail acima.'; $('#lEmail').focus(); return; }
     const { error } = await sb.auth.resetPasswordForEmail(email, { redirectTo: location.origin + location.pathname });
-    $('#lMsg').textContent = error ? erroMsg(error) : 'Pronto! Veja seu e-mail para criar uma senha nova.';
-  });
+    if (error && !/rate|seconds/i.test(error.message)) { m.textContent = erroMsg(error); return; }
+    if (error) { m.textContent = 'Aguarde um minutinho e tente de novo.'; return; }
+    m.classList.add('ok'); m.textContent = 'Pronto! Se o seu e-mail estiver cadastrado, o link para criar a senha chega em instantes. Não chegou? Fale com a gerência.';
+  }));
   $('#fSenha').addEventListener('submit', async e => {
     e.preventDefault();
     const { error } = await sb.auth.updateUser({ password: $('#nSenha').value });
