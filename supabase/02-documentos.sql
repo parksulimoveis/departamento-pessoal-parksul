@@ -135,3 +135,7 @@ grant update (drive_id) on public.folhas to service_role;
 
 -- Resumo do dia por e-mail: o script do Drive lê a jornada, os feriados e as folgas para calcular o saldo.
 grant select on public.config, public.jornadas, public.feriados, public.autorizacoes_folga to service_role;
+
+-- Revisão de 14/12: visitante sem login não tem nenhuma permissão nestas tabelas.
+revoke all on public.documentos, public.exames, public.ferias, public.folhas, public.vistos from anon;
+revoke execute on function public.rls_auto_enable() from anon, public;
