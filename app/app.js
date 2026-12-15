@@ -8,6 +8,9 @@
   tema();
 
   /* ---------- navegação ---------- */
+  // Colaborador entra com a senha uma vez por dia; a gestão fica conectada.
+  const marcarDiaLogin = () => { try { localStorage.setItem('dp-dia-login', P.hojeSP()); } catch (e) {} };
+  const entrouHoje = () => { try { return localStorage.getItem('dp-dia-login') === P.hojeSP(); } catch (e) { return true; } };
   const telas = ['login', 'senha', 'ponto', 'espelho', 'folha', 'atestados', 'docs', 'ferias', 'comprovantes'];
   function mostrar(v) {
     view = v;
@@ -39,6 +42,7 @@
   /* ---------- login ---------- */
   $('#fLogin').addEventListener('submit', async e => {
     e.preventDefault(); $('#lMsg').textContent = '';
+    marcarDiaLogin();
     const { error } = await sb.auth.signInWithPassword({ email: $('#lEmail').value.trim(), password: $('#lSenha').value });
     if (error) $('#lMsg').textContent = /invalid/i.test(error.message) ? 'E-mail ou senha incorretos.' : erroMsg(error);
     else { try { localStorage.setItem('dp-salvou','1'); if (window.PasswordCredential) navigator.credentials.store(new PasswordCredential({ id: $('#lEmail').value.trim(), password: $('#lSenha').value })); } catch (err) {} }
@@ -60,7 +64,7 @@
     e.preventDefault();
     const { error } = await sb.auth.updateUser({ password: $('#nSenha').value });
     if (error) { $('#nMsg').textContent = erroMsg(error); return; }
-    recuperando = false; history.replaceState(null, '', location.pathname); iniciar();
+    marcarDiaLogin(); recuperando = false; history.replaceState(null, '', location.pathname); iniciar();
   });
   $('#sair').addEventListener('click', async () => { await sb.auth.signOut(); ctx = eu = null; mostrar('login'); });
 
@@ -80,6 +84,7 @@
       const id = ok(await sb.rpc('vincular_conta'));
       if (!id) { $('#status').textContent = ''; await sb.auth.signOut(); mostrar('login'); $('#lMsg').textContent = 'Seu e-mail ainda não foi cadastrado. Fale com a gerência.'; return; }
       meuId = id; await recarregar(id);
+      if (!(eu && eu.rh) && !entrouHoje()) { $('#status').textContent = ''; ctx = eu = null; await sb.auth.signOut(); mostrar('login'); $('#lMsg').textContent = 'Bom dia! Por segurança, entre com a sua senha a cada novo dia.'; return; }
       if (eu && eu.rh) {
         $('#modo').hidden = false;
         const lista = ctx.colaboradores.filter(c => c.ativo && c.bate_ponto !== false).sort((a, b) => a.nome.localeCompare(b.nome));

@@ -29,6 +29,7 @@ function doGet() { return json_({ ok: true }); }
 function doPost(e) {
   try {
     const req = JSON.parse(e.postData.contents || '{}');
+    if (req.acao === 'sso') return json_(sso_(req));
     const quem = autenticar_(req.token);
     if (req.acao === 'enviar') return json_(enviar_(req, quem));
     if (req.acao === 'ver') return json_(ver_(req, quem));
@@ -321,6 +322,38 @@ function enviarResumoTeste() {
   const slots = ['08:02', '12:01', '13:00', '17:58'].map(h => ({ hora: h, marcacao: { dentro_local: true } }));
   const d = { slots: slots, m: slots.map(s => s.hora), worked: 537, J: { esperado: 528 }, saldo: 9, tipo: 'ok' };
   MailApp.sendEmail({ to: Session.getEffectiveUser().getEmail(), name: 'Park Sul Imóveis · DP', subject: 'Park Sul Imóveis · Seus pontos de hoje (exemplo)', htmlBody: emailResumo_({ nome: 'Colaborador Exemplo' }, ds, d, -45) });
+}
+
+/* ===================================================================
+ * Login automático da gerência a partir do Sistema Park Sul.
+ * O DP recebe o código de sessão do Sistema Park Sul e pergunta ao próprio Sistema quem é.
+ * Só se ele responder que é master, o DP abre com a conta de gestão (propriedade DP_SSO_EMAIL).
+ * Colaboradores não usam isto: entram com a própria senha.
+ * =================================================================== */
+const SISTEMA_API = 'https://script.google.com/macros/s/AKfycbzkzXeDJUB698vFuUBdLUteSaUWGOmOjsy98-JzSHgwz5LKTXdpw1RnzjEMQWJlP-cjlw/exec';
+
+function sso_(req) {
+  const tk = String(req.tk_sistema || '');
+  if (tk.length < 10 || tk.length > 600) throw erro_('Entre com a sua senha.');
+  const p = props_();
+  const email = String(p.DP_SSO_EMAIL || '').trim().toLowerCase();
+  if (!email) throw erro_('O login automático ainda não foi ligado.');
+  // no máximo 10 tentativas por 10 minutos
+  const cache = CacheService.getScriptCache(); const n = +(cache.get('sso:n') || 0);
+  if (n >= 10) throw erro_('Muitas tentativas. Entre com a sua senha.');
+  cache.put('sso:n', String(n + 1), 600);
+  const r = UrlFetchApp.fetch(SISTEMA_API, { method: 'post', contentType: 'text/plain;charset=utf-8', payload: JSON.stringify({ a: 'sync', tk: tk, ver: 'dp-sso' }), muteHttpExceptions: true, followRedirects: true });
+  let j = null; try { j = JSON.parse(r.getContentText()); } catch (e) {}
+  if (!j || j.erro || !j.sessao || j.sessao.master !== true) throw erro_('Entre com a sua senha.');
+  const c = rest_('colaboradores?select=id,rh,ativo&email=eq.' + encodeURIComponent(email))[0];
+  if (!c || !c.ativo || !c.rh) throw erro_('O login automático ainda não foi ligado.');
+  const g = UrlFetchApp.fetch(p.SUPABASE_URL + '/auth/v1/admin/generate_link', { method: 'post', contentType: 'application/json', payload: JSON.stringify({ type: 'magiclink', email: email }),
+    headers: { apikey: p.SUPABASE_SERVICE_KEY, Authorization: 'Bearer ' + p.SUPABASE_SERVICE_KEY }, muteHttpExceptions: true });
+  let gj = {}; try { gj = JSON.parse(g.getContentText()); } catch (e) {}
+  const hash = gj.hashed_token || (gj.properties && gj.properties.hashed_token);
+  if (!hash) { console.error('generate_link ' + g.getResponseCode()); throw erro_('Não deu para entrar automático. Entre com a sua senha.'); }
+  console.log('Login automático do DP: ' + String(j.sessao.nome || '').slice(0, 60));
+  return { ok: true, token_hash: hash };
 }
 
 /* ---------- apoio ---------- */

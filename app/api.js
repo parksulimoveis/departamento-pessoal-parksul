@@ -112,9 +112,16 @@
   /** Gera o PDF de uma página no Drive (folha de ponto assinada, documentos assinados). */
   function gerarPdf(corpo) { return chamarDrive({ acao: 'pdf', ...corpo }); }
   function resumoDia() { return chamarDrive({ acao: 'resumo' }); }
+  /** Troca o acesso do Sistema Park Sul (gerência) por uma entrada no DP. Quem confere é o servidor. */
+  async function ssoSistema(tkSistema) {
+    const r = await fetch(C.DRIVE_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ acao: 'sso', tk_sistema: tkSistema }) });
+    const j = await r.json().catch(() => ({ ok: false }));
+    if (!j.ok || !j.token_hash) throw new Error(j.erro || 'Entre com a sua senha.');
+    return j;
+  }
   const driveLigado = () => !!(C.DRIVE_URL && /^https:\/\/script\.google\.com\//.test(C.DRIVE_URL));
 
-  window.DP = { HASH_INICIAL, sb, esc, $, br, DOW, ORD, ORDL, erroMsg, ok, carregar, enviarArquivo, abrirArquivo, gerarPdf, resumoDia, driveLigado, tema, comprovanteHTML };
+  window.DP = { HASH_INICIAL, sb, esc, $, br, DOW, ORD, ORDL, erroMsg, ok, carregar, enviarArquivo, abrirArquivo, gerarPdf, resumoDia, ssoSistema, driveLigado, tema, comprovanteHTML };
 })();
 
 // Mostrar/ocultar senha (olho), igual ao Sistema Park Sul

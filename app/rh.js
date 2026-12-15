@@ -45,8 +45,23 @@
     recuperando = false; history.replaceState(null, '', location.pathname); location.reload();
   });
 
+  /* Login automático da gerência: quem já entrou no Sistema Park Sul como master abre o DP sem senha.
+     O servidor do DP confere o acesso no Sistema Park Sul; o navegador não decide nada sozinho. */
+  async function entrarPeloSistema() {
+    let tk = null;
+    try { const x = JSON.parse(localStorage.getItem('qc_api') || 'null'); if (x && x.tk && x.ate > Date.now()) tk = x.tk; } catch (e) {}
+    if (!tk || !window.DP.driveLigado()) return false;
+    $('#status').textContent = 'Entrando com o seu acesso do Sistema Park Sul…';
+    try {
+      const j = await window.DP.ssoSistema(tk);
+      const { error } = await sb.auth.verifyOtp({ token_hash: j.token_hash, type: 'magiclink' });
+      $('#status').textContent = '';
+      return !error;
+    } catch (e) { $('#status').textContent = ''; return false; }
+  }
   async function iniciar() {
-    const { data } = await sb.auth.getSession();
+    let { data } = await sb.auth.getSession();
+    if (!data.session && !recuperando && await entrarPeloSistema()) ({ data } = await sb.auth.getSession());
     if (!data.session) { $('#v-login').hidden = false; return; }
     if (recuperando) { $('#v-login').hidden = true; $('#v-senha').hidden = false; return; }
     try {
